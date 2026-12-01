@@ -20,6 +20,15 @@ SECTIONS
 		KEEP(*(.fenykl_cfg))
 		_fenykl_cfg_end = .;
 	} >payload
+	/* Picture Mode entries of sdk/lib/pmode_em10ii.c (sdk/docs/pmode.md), iterated as one array. */
+	.fenykl_pmode : ALIGN(4) {
+		_fenykl_pmodes_start = .;
+		KEEP(*(.fenykl_pmode))
+		_fenykl_pmodes_end = .;
+	} >payload
+	/* FENYKL_PMODE_MAX (3) entries of 20 bytes (_Static_assert in include/pmode.h) */
+	ASSERT(_fenykl_pmodes_end - _fenykl_pmodes_start <= 3 * 20,
+	       "more than FENYKL_PMODE_MAX FENYKL_PMODE entries")
 	.data : { *(.data .data.*) . = ALIGN(4); } >payload
 	/* FENYKL_SHARED data (lib/log_rec.c's CPU1 ring): whole 64-byte lines, used only through the
 	   uncached alias. In the file as zeros: the loader copies them through the cached alias and
