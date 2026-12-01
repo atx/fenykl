@@ -38,6 +38,14 @@ class TpRegion:
 
 
 @dataclass(frozen=True)
+class DspImage:
+    """target.toml [dsp]: the program image region of own DSP programs (sdk/docs/dsp.md 3)."""
+
+    image_base: int
+    image_size: int
+
+
+@dataclass(frozen=True)
 class SdkTarget:
     """sdk/arch/<name>/: target.toml, firmware.toml, link.ld, crt0.S, fenykl_target.h, loader/."""
 
@@ -62,6 +70,8 @@ class SdkTarget:
     """SDK features this camera supports; each becomes FENYKL_HAS_<NAME> (sdk/README.md, Layout)."""
     tp: TpRegion | None = None
     """The exec region of test programs, None without one."""
+    dsp: DspImage | None = None
+    """The DSP program image region, None without one."""
 
     @property
     def region_end(self) -> int:
@@ -106,6 +116,7 @@ def target(name: str) -> SdkTarget:
         sdk_cpu1_unproven=tuple(t.get("sdk_cpu1_unproven", [])),
         capabilities=tuple(t["capabilities"]),
         tp=TpRegion(**t["tp"]) if "tp" in t else None,
+        dsp=DspImage(**t["dsp"]) if "dsp" in t else None,
     )
 
 

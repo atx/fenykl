@@ -1,64 +1,18 @@
-/* Hook install/remove and code byte patches for the E-M10 II. The patch is written from CPU0
-   through the uncached alias with CPU0's interrupts and dispatch masked, the D-cache is written
-   back and CPU0's I-cache is invalidated. CPU1/CPU2 are neither stopped nor invalidated
-   (sdk/README.md, Hooks). */
-#include <fenykl.h>
+/* Hook install/remove, code byte patches and one-word code patches for the E-M10 II. The patch is
+   written from CPU0 through the uncached alias with CPU0's interrupts and dispatch masked, the
+   D-cache is written back and CPU0's I-cache is invalidated. CPU1/CPU2 are neither stopped nor
+   invalidated (sdk/README.md, Hooks). */
+#include "icache_seq.h"
 
 #define JMP_SIZE 5
 
-/* CHCTR, the executing core's cache control: ICEN and ICINV as written by the CPU1/CPU2 entries
-   (0x30 with the enables clear, then 3). ICBUSY is the I-side twin of DCBUSY 8 (dcache_flush_all),
-   as in the E-PL3 cache driver; no stock code of this body reads it, so every wait is bounded. Like
-   the stock entries, every write is an explicit value: the INV bits are never written back as read
-   (a DCINV reading 1 would otherwise be re-asserted with dirty lines in the D-cache). */
-#define CHCTR ((volatile uint16_t *)FW_CHCTR)
-#define CHCTR_ICEN 0x01u
-#define CHCTR_ICBUSY 0x04u
-#define CHCTR_ICINV 0x10u
-#define CHCTR_INV 0x30u /* ICINV | DCINV */
-#define FENYKL_EM10II_ICBUSY_POLLS 20000u
-
 static struct fenykl_icache_stats icache;
-
-static int icache_wait(uint32_t *polls)
-{
-	for (uint32_t i = 0; i < FENYKL_EM10II_ICBUSY_POLLS; i++) {
-		if (!(*CHCTR & CHCTR_ICBUSY)) {
-			*polls = i;
-			return 0;
-		}
-	}
-	*polls = FENYKL_EM10II_ICBUSY_POLLS;
-	return -1;
-}
-
-/* `off`: CHCTR with ICEN and the INV bits clear, already written. */
-static int icache_drop(uint16_t off)
-{
-	if (icache_wait(&icache.polls[0]))
-		return FENYKL_ICACHE_EBUSY;
-	*CHCTR = off | CHCTR_ICINV;
-	icache.chctr[2] = *CHCTR;
-	if (icache_wait(&icache.polls[1]))
-		return FENYKL_ICACHE_ETIMEOUT;
-	return 0;
-}
 
 /* Interrupts masked by the caller. */
 static int icache_invalidate_locked(void)
 {
-	uint16_t entry = *CHCTR;
-	uint16_t base = entry & ~CHCTR_INV; /* restored at exit: ICEN as at entry */
-	uint16_t off = base & ~CHCTR_ICEN;
+	int result = fenykl_icache_seq(icache.polls, icache.chctr);
 
-	icache.chctr[0] = entry;
-	icache.chctr[2] = 0;
-	icache.polls[1] = 0;
-	*CHCTR = off;
-	icache.chctr[1] = *CHCTR;
-	int result = icache_drop(off);
-	*CHCTR = base;
-	icache.chctr[3] = *CHCTR;
 	icache.runs++;
 	if (result)
 		icache.timeouts++;
@@ -134,6 +88,38 @@ int fenykl_code_patch(uint32_t addr, const uint8_t *from, const uint8_t *to, uns
 	unsigned int cookie = fw_irq_lock(0);
 	int result = patch_locked(addr, from, to, n);
 
+	fw_irq_unlock(cookie);
+	return result;
+}
+
+/* Interrupts masked by the caller. Every store is one aligned word: a core fetching the word at
+   any moment sees `from` or `to` whole. */
+static int patch_word_locked(volatile uint32_t *at, uint32_t from, uint32_t to)
+{
+	fw_dcache_flush_all();
+	if (*at != from)
+		return FENYKL_HOOK_EBYTES;
+	*at = to;
+	int result = *at == to ? 0 : FENYKL_HOOK_EVERIFY;
+	fw_dcache_flush_all();
+	if (result == 0 && icache_invalidate_locked() != 0)
+		result = FENYKL_HOOK_EICACHE;
+	if (result == 0)
+		return 0;
+	*at = from;
+	fw_dcache_flush_all();
+	return result;
+}
+
+int fenykl_code_patch_word(uint32_t addr, uint32_t from, uint32_t to)
+{
+	unsigned int cookie;
+	int result;
+
+	if (addr & 3u)
+		return FENYKL_HOOK_EALIGN;
+	cookie = fw_irq_lock(0);
+	result = patch_word_locked(FENYKL_UNCACHED(addr), from, to);
 	fw_irq_unlock(cookie);
 	return result;
 }

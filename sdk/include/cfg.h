@@ -65,7 +65,10 @@ struct fenykl_cfg_opt {
 	const struct fenykl_cfg_opt fenykl_cfg_##sym __FENYKL_CFG_SECTION = {		\
 		.name = (nm), .label = (lbl), .group = (grp), .value = &sym, .def = (d),	\
 		.min = (lo), .max = (hi), .step = (st), .type = (typ) __VA_OPT__(, )	\
-		__VA_ARGS__ }
+		__VA_ARGS__ };								\
+	_Static_assert(sizeof(nm) <= FENYKL_CFG_NAME_MAX + 1u, "cfg name too long: " nm); \
+	/* a NULL label (hidden option) has sizeof(void *) */				\
+	_Static_assert(sizeof(lbl) <= FENYKL_CFG_LABEL_MAX + 1u, "cfg label too long: " nm)
 
 #define FENYKL_CFG_BOOL(sym, name, label, group, def, ...) \
 	__FENYKL_CFG_OPT(sym, name, label, group, FENYKL_CFG_BOOL, def, 0, 1, 1, __VA_ARGS__)

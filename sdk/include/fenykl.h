@@ -58,7 +58,8 @@ static inline int fenykl_task_create(const char *name, void (*entry)(void), int 
 /* Waits for fenykl_task_wake or ticks (ms): 0 woken (also by a wakeup queued while running),
    FENYKL_TASK_ETIMEOUT. fenykl_task_sleep does not take wakeups. */
 static inline int fenykl_task_wait(int ticks);
-/* Wakes task id from fenykl_task_wait, or queues it for its next wait; any task. 0 or < 0. */
+/* Wakes task id from fenykl_task_wait, or queues it for its next wait; task context only (in an
+   interrupt it fails with an error print). 0 or < 0. */
 static inline int fenykl_task_wake(int id);
 
 /*

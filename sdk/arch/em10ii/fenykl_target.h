@@ -96,6 +96,18 @@ struct fenykl_slot {
 int fenykl_code_patch(uint32_t addr, const uint8_t *from, const uint8_t *to, unsigned int n)
 	FENYKL_CPU0_ONLY("fenykl_code_patch");
 
+/* Replaces the aligned code word at addr with `to` if it holds `from` (values as a 32-bit load
+   reads them: little-endian), with one aligned store through the uncached alias, the same masking
+   and cache upkeep as fenykl_code_patch, and a readback. Safe for code another core may run at that
+   moment: it fetches either the old or the new word, never a mix. Another core's I-cache may keep
+   the old word until it refills or invalidates the line; and after any return, also an error,
+   another core may already have fetched `to`, so its target must stay valid for the boot. 0 or
+   FENYKL_HOOK_E*: EALIGN and EBYTES write nothing, on EVERIFY and EICACHE `from` is stored back
+   (one store again). Task context, CPU0. */
+#define FENYKL_HOOK_EALIGN (-4) /* addr is not 4-byte aligned: nothing was done */
+int fenykl_code_patch_word(uint32_t addr, uint32_t from, uint32_t to)
+	FENYKL_CPU0_ONLY("fenykl_code_patch_word");
+
 /* I-cache invalidate of the executing core (hooks.c), with interrupts masked: CHCTR ICEN off, wait
    for !ICBUSY, ICINV, wait for !ICBUSY, entry value back; explicit values with the INV bits clear
    except the one ICINV write. Both waits are bounded; ICBUSY (bit 2) is inferred, no stock code of
@@ -112,6 +124,27 @@ struct fenykl_icache_stats {
 	uint16_t chctr[4];  /* last run: CHCTR at entry, ICEN off, after ICINV, at exit */
 };
 void fenykl_icache_get_stats(struct fenykl_icache_stats *out);
+
+/* Calls on CPU2 (cpu2.c, cpu2_run.c): fenykl_cpu2_call posts a function to CPU2 with cpucall_post
+   (CPUCALL_CPU2, task 0x2015, priority 51) and waits up to wait_ms (1 ms sleeps; 0 = no wait) for
+   its answer in an uncached block. FENYKL_CPU2_ICACHE runs fenykl_icache_invalidate's sequence on
+   CPU2, with CPU2's PSW.IE off, so CPU2 refetches code another core patched
+   (fenykl_code_patch_word). It touches no cached plugin data. One call at a time: until a call has answered, the next one is
+   refused (EBUSY); a lost post (the firmware's full cpucall ring returns 0 and drops it) is
+   refused for the boot. Returns the CPU2 result (0 or FENYKL_ICACHE_E*) or FENYKL_CPU2_E*. Task
+   context, CPU0. */
+#define FENYKL_CPU2_ICACHE 1 /* invalidates CPU2's I-cache */
+
+#define FENYKL_CPU2_EPOST (-3)    /* cpucall_post refused (all 32 slots in use): nothing posted */
+#define FENYKL_CPU2_ETIMEOUT (-4) /* no answer within wait_ms: it may still run later */
+#define FENYKL_CPU2_EBUSY (-5)    /* an earlier call has not answered: nothing posted */
+#define FENYKL_CPU2_EINVAL (-6)   /* unknown op */
+int fenykl_cpu2_call(unsigned int op, uint32_t wait_ms) FENYKL_CPU0_ONLY("fenykl_cpu2_call");
+
+struct fenykl_cpu2_answer {
+	uint32_t tag;		/* the call: sequence << 4 | op, written last; 0 = none */
+	int32_t result;		/* 0 or FENYKL_ICACHE_E* */
+};
 
 /* Core id of the executing core: 0 = CPU0, 1 = CPU1, 2 = CPU2. */
 #define FENYKL_CORE_ID() (*(volatile uint32_t *)FW_CORE_ID)

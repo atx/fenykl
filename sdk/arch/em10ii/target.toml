@@ -13,26 +13,39 @@ elf_machine = 89                       # EM_MN10300
 load = 0x60DA5000                      # the loader reads FENYKL.BIN here: the never-loaded gap between sec4 and sec5
 max_size = 0x67000                     # bytes the loader reads; the loader stack follows, up to sec5 at 0x60E10000
 # Hooks the SDK binds itself, generated for every plugin; plugin.toml may not list them.
-# appevent_post: the event layer (sdk/lib/event.c, docs/event.md).
-sdk_hooks = ["appevent_post"]
+# appevent_post: the event layer (sdk/lib/event.c, docs/event.md). rec_*: the still pixel hook
+# (sdk/lib/still_em10ii.c, docs/still.md), installed only by fenykl_still_install, and rec_view_develop
+# by fenykl_still_view_install.
+sdk_hooks = [
+  "appevent_post",
+  "rec_jpeg_exec", "rec_yc_route", "rec_face_detect", "rec_beauty", "rec_view_develop",
+]
 # Slots the SDK binds itself, generated for every plugin; plugin.toml may not list them.
 # Pre-capture (lib/precap_em10ii.c) wraps the Base sequence's frame done, take fail and take end;
 # the HUD (lib/hud_em10ii.c) wraps the live-view info panel's create and destroy and the GUI app's
-# message handler.
+# message handler. The Picture Mode entries (lib/pmode_em10ii.c) take the custom-setter word of
+# setting 0x6F and wrap the live-view info viewer's Picture Mode icon callback, the full SCP
+# viewer's Picture Mode cell and header callbacks and the full SCP panel's first fill and data change.
 sdk_slots = [
   "seq_frame_done", "seq_take_fail", "seq_take_end",
   "info_panel_create", "info_panel_destroy", "gui_app_message",
+  "pmode_setter", "pmode_lv_icon", "pmode_scp_cell", "pmode_scp_label",
+  "pmode_scp_panel_fill", "pmode_scp_panel_data",
 ]
 # The SDK's hooks and slots whose CPU1 scope is unproven, acknowledged (as a plugin's cpu1_unproven).
 # Slots: CPU0 only by static analysis; pre-capture and the HUD count calls on
 # other cores and only pass them to the stock function. appevent_post: two Wi-Fi tasks post from CPU1; the event
 # layer counts such an entry in its own uncached line and calls the stock function, nothing else.
+# pmode_setter: a call on another core moves the tags and calls the stock member write, nothing else.
+# pmode_lv_icon, pmode_scp_*: a call on another core runs the stock callback only.
 sdk_cpu1_unproven = [
   "seq_frame_done", "seq_take_fail", "seq_take_end", "appevent_post",
   "info_panel_create", "info_panel_destroy", "gui_app_message",
+  "pmode_setter", "pmode_lv_icon", "pmode_scp_cell", "pmode_scp_label",
+  "pmode_scp_panel_fill", "pmode_scp_panel_data",
 ]
 # SDK features of this camera, each passed to every compile as -DFENYKL_HAS_<NAME>=1 (next to
-# FENYKL_TARGET_EM10II=1). event, fnfunc, hud, ui, afc, precap, shot, devmon: the library files of
+# FENYKL_TARGET_EM10II=1). event, fnfunc, hud, ui, afc, precap, shot, still, lvfx, devmon: the library files of
 # those features (py/fenykl/plugin.py LIB_CAPABILITIES) are built only for targets that list them.
 # afc, lens, batt, shot, wb_base: the groups of include/body.h this camera implements
 # (fenykl_body.h); plugin.toml [capabilities.<name>] builds plugin files only where they exist.
@@ -47,9 +60,20 @@ capabilities = [
   "wb_base",
   # shot: the screenshot (lib/shot.c), PRIM still-image pool block 0 lent for the write
   "shot",
+  # still: the still pixel hook (lib/still_em10ii.c), a callback on the developed YC of a JPEG
+  "still",
+  # lvfx: the live-view gate on the camera state and the image area (lib/lvfx_em10ii.c,
+  # include/lvfx.h), opt-in like devmon
+  "lvfx",
   # devmon: the dev monitor (lib/devmon_*.c, docs/devmon.md), opt-in: linked only into plugins
   # whose plugin.toml has a [capabilities.devmon] table
   "devmon",
+  # pmode: plugin Picture Modes in the stock Picture Mode menu (lib/pmode_em10ii.c,
+  # pmode_rule_em10ii.c, docs/pmode.md), opt-in like devmon: its hidden option is not for every
+  # plugin
+  "pmode",
+  # dsp: own DSP programs as cmd 0xF jobs (lib/dsp_*_em10ii.c, docs/dsp.md), opt-in like devmon
+  "dsp",
 ]
 
 # The exec region of the dev monitor (lib/devmon_*.c) and `fenykl tp build`: a never-loaded hole of
@@ -60,6 +84,14 @@ base = 0x60F8A800
 slot_size = 0x8000
 slots = 16
 end = 0x61010000
+
+# The one program image of own DSP programs (lib/dsp_*_em10ii.c, docs/dsp.md 3): the last 128 KiB of
+# the [tp] slots (slots 12..15), 2048 words of 64 bytes, used through the uncached alias. Shared with
+# test programs and `dev exec` uploads: a boot runs either the plugin's DSP module or bench DSP test
+# programs, never both. The dsp library checks at build time that it lies within the slots.
+[dsp]
+image_base = 0x60FEA800
+image_size = 0x20000
 
 # The stock firmware the loader patch (loader/patch.toml) applies to; the image goes into firmware/.
 [stock]

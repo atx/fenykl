@@ -29,7 +29,8 @@ firmware functions placed at their real firmware addresses. Every C test program
   every error path ending passive.
 - hooks_em10ii: the E-M10 II hook runtime (sdk/arch/em10ii/hooks.c) on the real appevent_post and
   cw_updateDisplay spans: install, calls through stub and trampoline, remove, EBYTES and the
-  bounded I-cache wait (stuck ICBUSY -> EICACHE, stock bytes back), and a one-byte code patch.
+  bounded I-cache wait (stuck ICBUSY -> EICACHE, stock bytes back), a one-byte code patch and
+  a one-word code patch (alignment, wrong word, stuck ICBUSY).
 - fnfunc_em10ii: the Button Function entries (sdk/lib/fnfunc_em10ii.c) on the stock image's tables
   (skipped without it), over the event layer and the E-M10 II hook runtime: the stock checks and
   the argument refusals, the install with consistent tables at every swap and its rollback, lists

@@ -1,4 +1,5 @@
 import hashlib
+import re
 import socket
 import subprocess
 import threading
@@ -11,7 +12,7 @@ import pytest
 from fenykl import dev, fwapi, plugin, sdk
 from fenykl.cli import read_bin
 from fenykl.dsp.fields import Confidence
-from fenykl.firmware import TARGETS, StockMissingError
+from fenykl.firmware import TARGETS, StockMissingError, unpack_firmware
 
 CONF = {"V": Confidence.VERIFIED, "I": Confidence.INFERRED, "H": Confidence.HYPOTHESIS}
 """The tiers by their letters, as the camera vectors' taint lists give them."""
@@ -34,8 +35,29 @@ def stock_image(name: str) -> bytes:
     return data
 
 
+@cache
+def _main_code(name: str) -> bytes:
+    fw = unpack_firmware(stock_image(name))
+    return fw.blocks[fw.find_block("main-code-01")].body
+
+
+def stock_code(name: str, addr: int, n: int) -> bytes:
+    """n bytes of target `name`'s stock main code at run address addr."""
+    base = TARGETS[name].load_addresses["main-code-01"]
+    return _main_code(name)[addr - base : addr - base + n]
+
+
 SIM = Path(__file__).resolve().parent / "sim"
 EM10II = sdk.target("em10ii")
+MAIN = sdk.SDK / "projects" / "main"
+
+
+@pytest.fixture(scope="session")
+def main_kernels(tmp_path_factory) -> Path:
+    """The directory of the main plugin's generated kernel headers (plugin.toml [generate.pixelart])."""
+    gen = tmp_path_factory.mktemp("main-gen")
+    [kernels] = plugin.run_generators(MAIN, gen, plugin._plugin_toml(MAIN), EM10II)
+    return kernels
 
 
 def _toolchain_missing() -> str:
@@ -95,6 +117,37 @@ def run_in_simulator(
         capture_output=True,
         timeout=timeout,
     )
+
+
+def symbol_sections(objdump: str, path: Path) -> dict[str, str]:
+    """Symbol name -> section of every symbol in the object or ELF at `path`."""
+    out = subprocess.run(
+        [objdump, "-t", str(path)], check=True, capture_output=True, text=True
+    ).stdout
+    return {
+        m.group(2): m.group(1)
+        for m in re.finditer(
+            r"^[0-9a-f]{8} .{7} (\S+)\s+[0-9a-f]{8} (\S+)$", out, re.MULTILINE
+        )
+    }
+
+
+def uncached_only_references(objdump: str, elf: Path, obj: Path) -> set[str]:
+    """The relocation targets of `obj` (code another core runs), asserting that none lives in
+    cached .data/.bss of the linked `elf`; they may be in .text, .rodata or .shared."""
+    final = symbol_sections(objdump, elf)
+    local = symbol_sections(objdump, obj)
+    relocs = subprocess.run(
+        [objdump, "-r", str(obj)], check=True, capture_output=True, text=True
+    ).stdout
+    targets = {
+        m.group(1)
+        for m in re.finditer(r"^[0-9a-f]{8} \S+\s+([^\s+]+)", relocs, re.MULTILINE)
+    }
+    for sym in targets:
+        section = final.get(sym) or local.get(sym, sym)
+        assert not re.match(r"\.(s?data|s?bss)", section), f"{sym} in {section}"
+    return targets
 
 
 def assert_exit(result: subprocess.CompletedProcess, expected: int, see: str) -> None:

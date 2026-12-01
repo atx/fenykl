@@ -17,7 +17,10 @@
          fenykl_code_patch on one byte: a wrong `from` is refused (EBYTES, one lock and flush, no
          invalidate, byte untouched), 01 -> 03 and back as one install each, neighbours untouched
      128 ICBUSY stuck: install fails with EICACHE, the stock bytes are back, ICEN restored, one
-         timeout counted after the poll bound; install works once ICBUSY clears */
+         timeout counted after the poll bound; install works once ICBUSY clears
+     256 fenykl_code_patch_word: an unaligned address is refused (EALIGN) before any lock; a
+         wrong `from` is refused (EBYTES, word untouched); from -> to and back as one install each;
+         a stuck ICBUSY gives EICACHE with `from` back */
 #include <fenykl.h>
 
 int call_ev_caller(int event, int param, int flag);
@@ -134,6 +137,44 @@ static int sim_code_patch(void)
 	       !one_patch(locks, flushes, st.runs + 1);
 }
 
+static uint32_t code_word = 0xff2c04ddu;
+
+static int word_is(uint32_t v)
+{
+	return *(const volatile uint32_t *)FENYKL_UNCACHED(&code_word) == v;
+}
+
+static int sim_code_patch_word(void)
+{
+	const uint32_t from = 0xff2c04ddu, to = 0xb1f280ddu;
+	uint32_t at = (uint32_t)&code_word, locks = mock[3], flushes = mock[7];
+	struct fenykl_icache_stats st;
+
+	fenykl_icache_get_stats(&st);
+	CHCTR = 0x0003;
+	if (fenykl_code_patch_word(at + 2, from, to) != FENYKL_HOOK_EALIGN || !word_is(from) ||
+	    mock[3] != locks || mock[7] != flushes)
+		return 1;
+	if (fenykl_code_patch_word(at, to, from) != FENYKL_HOOK_EBYTES || !word_is(from) ||
+	    mock[3] != locks + 1 || mock[5] != locks + 1 || mock[7] != flushes + 1)
+		return 1;
+	locks = mock[3];
+	flushes = mock[7];
+	if (fenykl_code_patch_word(at, from, to) != 0 || !word_is(to) ||
+	    !one_patch(locks, flushes, st.runs))
+		return 1;
+	locks = mock[3];
+	flushes = mock[7];
+	if (fenykl_code_patch_word(at, to, from) != 0 || !word_is(from) ||
+	    !one_patch(locks, flushes, st.runs + 1))
+		return 1;
+	CHCTR = 0x0007; /* a stuck ICBUSY */
+	if (fenykl_code_patch_word(at, from, to) != FENYKL_HOOK_EICACHE || !word_is(from))
+		return 1;
+	CHCTR = 0x0003;
+	return 0;
+}
+
 static int sim_icache(void)
 {
 	struct fenykl_hook *h = &fenykl_hook_cw_updateDisplay;
@@ -202,6 +243,8 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 		fail |= 128;
 	if (sim_code_patch())
 		fail |= 64;
+	if (sim_code_patch_word())
+		fail |= 256;
 
 	sim_exit_code = fail;
 }
