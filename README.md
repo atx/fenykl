@@ -49,6 +49,17 @@ fenykl is a project providing a firmware mod infrastructure for the E-M10 Mark I
     <td><strong>Screenshot (a Button Function: assign it to Fn1, Fn2, Fn3, REC or L-Fn)</strong></td>
     <td>Saves a PPM screenshot of the live view</td>
   </tr>
+  <tr>
+    <td><strong>Pixel-art Picture Modes</strong></td>
+    <td>Three extra entries in the stock Picture Mode list</td>
+  </tr>
+</table>
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="pics/pixel-handheld4.webp" height="360" alt="Handheld-4 in live view on the camera's LCD"><br><em>Handheld-4</em></td>
+    <td align="center"><img src="pics/pixel-arcade32.jpg" height="360" alt="Arcade-32 in live view on the camera's LCD"><br><em>Arcade-32</em></td>
+  </tr>
 </table>
 
 
