@@ -41,6 +41,7 @@ sits on top of all three.
 | `job.py` | `Job`, `Flow`, `Step`, `Stop` |
 | `state.py` | `Bytes`, tri-state bytes with provenance and taint; the memory spaces |
 | `timing.py` | `estimate`: a job's minimum time on the camera |
+| `sched.py` | `schedule`: a list scheduler that packs unit heads and their ports into words by the lag, bus and load-chain rules |
 | **stock models** | |
 | `stock/` | `model.py` (`StockBoot`, `run_model`), `copy.py` (program 16), `resample.py`, `resample_edits.py`, `resample_window.py`, `exec.py` (program 13), `taps.py`, `commands.py`, `registers.py`, `intervals.py`, `items.py` (the five stock programs from a firmware image) |
 | **command line** | |
@@ -152,7 +153,7 @@ words = hand(*lane_block(0, 0x1000), *stream_load(0, B[13], 0)) + [wait()]
 At most `stream.DEPTH` (44) commands may be outstanding; handing more wedges the job on the
 camera. Keep a job below `timing.LONGEST_JOB_US` (7000.0 us): the firmware aborts longer ones.
 
-**Lags are the author's job.** The DSL places fields; it does not schedule. Every unit reads the
+**Lags are the author's job.** The DSL places fields; it does not schedule (`sched.schedule` does, for straight-line code). Every unit reads the
 state from before the word, and every port write lands at the word's end, so a register written
 in word t is read from word t + 1. Results arrive on their buses a fixed number of words after
 their head, in that word only, and a port at another word writes nothing:

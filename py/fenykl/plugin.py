@@ -2,10 +2,12 @@
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import fwapi
@@ -31,19 +33,47 @@ LIB_CAPABILITIES = {
     "ui.c": "ui",
     "ui_em10ii.c": "ui",
     "precap_em10ii.c": "precap",
+    "lvfx_em10ii.c": "lvfx",
+    "still_em10ii.c": "still",
     "devmon_proto.c": "devmon",
     "devmon_em10ii.c": "devmon",
     "devmon_cpu1_em10ii.c": "devmon",
+    "pmode_em10ii.c": "pmode",
+    "pmode_rule_em10ii.c": "pmode",
+    "dsp_em10ii.c": "dsp",
+    "dsp_cpu1_em10ii.c": "dsp",
+    "dsp_lz.c": "dsp",
+    "lvc1_em10ii.c": "dsp",
 }
 # Capabilities whose library files are linked only into plugins that list the capability's table in
 # plugin.toml ([capabilities.<name>], sources may be empty): their options and tasks are not for
 # every plugin of the target.
-OPT_IN_CAPABILITIES = ("devmon",)
+OPT_IN_CAPABILITIES = ("devmon", "pmode", "dsp", "lvfx")
 # The dev monitor's WPA2 passphrase, from the environment at build time (sdk/docs/devmon.md).
 DEVMON_KEY_ENV = "FENYKL_DEVMON_KEY"
 DEVMON_KEY = re.compile(r"[ !#-\[\]-~]{8,63}")
 # Keys of a plugin.toml [capabilities.<name>] table.
 CAPABILITY_KEYS = ("sources", "hooks", "cpu1_unproven")
+# Keys of a plugin.toml [generate.<name>] table, and its names.
+GENERATE_KEYS = ("module", "outputs")
+GENERATOR_NAME = re.compile(r"[a-z0-9_]+")
+FENYKL_PY = Path(__file__).resolve().parent
+# The files fwapi.generate writes into gen/, which generated files may not shadow.
+FWAPI_OUTPUTS = ("fenykl_fw.h", "fw_thunks.S", "fw_hooks.S", "fw_symbols.ld")
+# Run with -P (no script directory on the path): this fenykl first on the path, the plugin
+# directory last (it cannot shadow the standard library); then generate(OUTDIR).
+GENERATOR_MAIN = """
+import importlib, sys
+from pathlib import Path
+root, plugin, module, outdir = sys.argv[1:]
+sys.path.insert(0, root)
+sys.path.append(plugin)
+import fenykl
+pkg = Path(fenykl.__file__).resolve().parent
+if pkg != Path(root) / "fenykl":
+    sys.exit(f"fenykl imported from {pkg}, not from {root}")
+importlib.import_module(module).generate(Path(outdir))
+"""
 # Keeps GCC from turning the runtime's copy/clear loops into calls to memcpy/memset themselves.
 RUNTIME_CFLAGS = ["-fno-tree-loop-distribute-patterns"]
 
@@ -155,16 +185,122 @@ def select_capabilities(
     return built, hooks, unproven
 
 
+@dataclass(frozen=True)
+class Generator:
+    """A plugin.toml [generate.<name>] table: `module` (a Python module of a package in the plugin
+    directory) whose generate(outdir) writes `outputs` (file names) into outdir."""
+
+    name: str
+    module: str
+    outputs: list[str]
+
+
+def _plain_name(name: str) -> bool:
+    return name not in ("", ".", "..") and "/" not in name and "\\" not in name
+
+
+def generators(config: dict, target: SdkTarget) -> list[Generator]:
+    """plugin.toml's [generate.<name>] tables: names [a-z0-9_]+, outputs plain file names, each
+    output once and none named as a header of include/, of the target's arch/ or as fwapi's."""
+    tables = config.get("generate", {})
+    if not isinstance(tables, dict):
+        raise BuildError("plugin.toml generate must be tables: [generate.<name>]")
+    reserved = {
+        p.name for d in (SDK / "include", target.dir) for p in d.iterdir()
+    } | set(FWAPI_OUTPUTS)
+    owner: dict[str, str] = {}
+    out = []
+    for name, table in tables.items():
+        where = f"plugin.toml [generate.{name}]"
+        if not GENERATOR_NAME.fullmatch(name):
+            raise BuildError(f"{where}: a generator name is [a-z0-9_]+")
+        if not isinstance(table, dict):
+            raise BuildError(f"{where} must be a table, not {table!r}")
+        unknown_keys = sorted(set(table) - set(GENERATE_KEYS))
+        if unknown_keys:
+            raise BuildError(
+                f"{where}: unknown key {', '.join(unknown_keys)} (allowed: {', '.join(GENERATE_KEYS)})"
+            )
+        module = table.get("module")
+        if not isinstance(module, str) or not module:
+            raise BuildError(f"{where}: module must be a module name, not {module!r}")
+        outputs = _names(table.get("outputs", []), f"{where} outputs")
+        if not outputs:
+            raise BuildError(f"{where}: outputs must not be empty")
+        for o in outputs:
+            if not _plain_name(o):
+                raise BuildError(f"{where}: output {o!r} is not a plain file name")
+            if o in reserved:
+                raise BuildError(f"{where}: output {o} would shadow the SDK's {o}")
+            if o in owner:
+                raise BuildError(
+                    f"{where}: output {o}, already under [generate.{owner[o]}]"
+                )
+            owner[o] = name
+        out.append(Generator(name, module, outputs))
+    return out
+
+
+def run_generators(
+    plugin_dir: Path, gen_dir: Path, config: dict, target: SdkTarget
+) -> list[Path]:
+    """Run the plugin's generators (`generators`), each into an emptied gen_dir/<name>/, and
+    return those directories (for the include path). A run's stderr is passed on (warnings), its
+    stdout dropped."""
+    plugin_dir = plugin_dir.resolve()
+    dirs = []
+    for gen in generators(config, target):
+        outdir = gen_dir / gen.name
+        dirs.append(outdir)
+        if outdir.exists():
+            shutil.rmtree(outdir)
+        outdir.mkdir(parents=True)
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-P",
+                "-c",
+                GENERATOR_MAIN,
+                str(FENYKL_PY.parent),
+                str(plugin_dir),
+                gen.module,
+                str(outdir.resolve()),
+            ],
+            cwd=plugin_dir,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0:
+            raise BuildError(
+                f"generator {gen.name} ({gen.module}) failed:\n{result.stdout}{result.stderr}"
+            )
+        if result.stderr:
+            print(f"generator {gen.name}:\n{result.stderr}", end="", file=sys.stderr)
+        missing = [o for o in gen.outputs if not (outdir / o).is_file()]
+        if missing:
+            raise BuildError(f"generator {gen.name} did not write {', '.join(missing)}")
+    return dirs
+
+
 def tp_defines(target: SdkTarget) -> list[str]:
-    """FENYKL_TP_* of the target's exec region (target.toml [tp]), none without one."""
-    if target.tp is None:
-        return []
-    return [
-        f"-DFENYKL_TP_BASE=0x{target.tp.base:X}u",
-        f"-DFENYKL_TP_SLOT_SIZE=0x{target.tp.slot_size:X}u",
-        f"-DFENYKL_TP_SLOTS={target.tp.slots}u",
-        f"-DFENYKL_TP_END=0x{target.tp.end:X}u",
-    ]
+    """FENYKL_TP_* of the target's exec region (target.toml [tp]) and FENYKL_DSP_IMAGE_* of its DSP
+    program image ([dsp]), none without them."""
+    flags = []
+    if target.tp is not None:
+        flags += [
+            f"-DFENYKL_TP_BASE=0x{target.tp.base:X}u",
+            f"-DFENYKL_TP_SLOT_SIZE=0x{target.tp.slot_size:X}u",
+            f"-DFENYKL_TP_SLOTS={target.tp.slots}u",
+            f"-DFENYKL_TP_END=0x{target.tp.end:X}u",
+        ]
+    if target.dsp is not None:
+        flags += [
+            f"-DFENYKL_DSP_IMAGE_BASE=0x{target.dsp.image_base:X}u",
+            f"-DFENYKL_DSP_IMAGE_SIZE=0x{target.dsp.image_size:X}u",
+        ]
+    return flags
 
 
 def devmon_key_flags() -> list[str]:
@@ -204,6 +340,7 @@ def link(
     slots: Sequence[str] = (),
     cpu1_sources: Sequence[Path] = (),
     opted_in: Sequence[str] = (),
+    include_dirs: Sequence[Path] = (),
 ) -> Path:
     """Compile the plugin sources with the runtime, the firmware thunks, the stubs of `hooks` and of
     the target's `sdk_hooks`, the descriptors of `slots` and of the target's `sdk_slots` and link
@@ -212,7 +349,8 @@ def link(
     0. Every file gets FENYKL_TARGET_<NAME> and FENYKL_HAS_<CAPABILITY> (target.toml; an opt-in
     capability only when in `opted_in`).
     `firmware` replaces the target's firmware.toml (simulator tests).
-    `opted_in`: the OPT_IN_CAPABILITIES whose library files to link (lib_sources)."""
+    `opted_in`: the OPT_IN_CAPABILITIES whose library files to link (lib_sources).
+    `include_dirs`: more include directories (the generators' outputs, run_generators)."""
     gen = outdir / "gen"
     try:
         fwapi.generate(
@@ -235,6 +373,7 @@ def link(
         f"-I{SDK / 'include'}",
         f"-I{target.dir}",
         f"-I{gen}",
+        *(f"-I{d}" for d in include_dirs),
         f"-DFENYKL_LOAD_BASE=0x{target.load:X}u",
         f"-DFENYKL_REGION_END=0x{target.region_end:X}u",
         f"-DFENYKL_TARGET_{target.name.upper()}=1",
@@ -310,7 +449,7 @@ def build(
     with_capabilities: Sequence[str] = (),
 ) -> Path:
     """Build the .c and .S files of `plugin_dir` for `target` into `outdir`/FENYKL.BIN (plus plugin.elf/.map,
-    gen/, obj/), less those of capabilities `target` lacks (select_capabilities); `isa_check` also runs
+    gen/ with the generators' outputs, obj/), less those of capabilities `target` lacks (select_capabilities); `isa_check` also runs
     the target's ISA check on plugin.elf. `with_capabilities` links OPT_IN_CAPABILITIES the
     plugin.toml does not list (a demo build)."""
     sources = sorted([*plugin_dir.glob("*.c"), *plugin_dir.glob("*.S")])
@@ -344,6 +483,7 @@ def build(
     ]
     image = outdir / "FENYKL.BIN"
     image.unlink(missing_ok=True)
+    include_dirs = run_generators(plugin_dir, outdir / "gen", config, target)
     elf = link(
         sources,
         outdir,
@@ -353,6 +493,7 @@ def build(
         slots=config.get("slots", []),
         cpu1_sources=cpu1_sources,
         opted_in=opted_in,
+        include_dirs=include_dirs,
     )
     if isa_check:
         print(check_isa(elf, outdir / "isacheck", target), end="")

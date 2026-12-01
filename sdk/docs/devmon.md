@@ -85,6 +85,10 @@ Camera settings for a session:
   that is valid once section 5 is loaded.
   - 16 slots of 32 KiB, then the 16 KiB job buffer at 0x6100A800, which is used uncached by both
     cores.
+  - Slots 12..15 (0x60FEA800..0x6100A800) are also the DSP program image of plugins with the `dsp`
+    capability (`target.toml [dsp]`, `docs/dsp.md` 3). A boot whose test programs or `dev exec`
+    uploads touch slots 12..15 (the bench's DSP test programs keep buffers in slots 8..15) must not
+    also run the plugin's DSP module.
 - **Network:** the camera is 192.168.0.10 and gives the PC an address by DHCP (192.168.0.3 in the
   2026-11-17 run).
 

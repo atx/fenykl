@@ -70,6 +70,7 @@ def test_feature_libraries_follow_the_target_capabilities():
         "shot_pix.c",
         "slots.c",
         "start.c",
+        "still_em10ii.c",
         "string.c",
         "ui.c",
         "ui_em10ii.c",
@@ -376,6 +377,7 @@ def test_main_links_the_lens_features_and_the_button_function_for_the_em10ii(tmp
 
 
 @needs_toolchain
+@needs_toolchain
 def test_main_builds_without_the_body_capabilities(tmp_path):
     """A body with the HUD, settings tab and Button Function entries but none of main's body
     capabilities builds main with no feature, no screenshot entry and no R/B swap."""
@@ -398,3 +400,139 @@ def test_main_builds_without_the_body_capabilities(tmp_path):
         "main_rbswap_on",
     ):
         assert f" {name}\n" not in symbols
+
+
+# ---- Generators ([generate.<name>]) ----
+
+GENERATOR = """from pathlib import Path
+
+from fenykl import dsp_pack
+
+HERE = Path(__file__).resolve().parent
+
+
+def generate(outdir):
+    with (HERE.parent / "runs.log").open("a") as f:
+        f.write("run\\n")
+    value = int((HERE / "value.txt").read_text())
+    assert value >= 0, "negative value"
+    (outdir / "k.h").write_text(f"#define K_VALUE {value}\\n")
+"""
+GENERATE_TOML = (
+    'targets = ["em10ii"]\n\n[generate.k]\nmodule = "kgen.gen"\noutputs = ["k.h"]\n'
+)
+
+
+def generator_plugin(tmp_path, value=7, toml=GENERATE_TOML):
+    src = tmp_path / "src"
+    (src / "kgen").mkdir(parents=True)
+    (src / "plugin.toml").write_text(toml)
+    (src / "kgen" / "__init__.py").write_text("")
+    (src / "kgen" / "gen.py").write_text(GENERATOR)
+    (src / "kgen" / "value.txt").write_text(f"{value}\n")
+    return src
+
+
+def generate(src):
+    gen = src.parent / "out" / "gen"
+    return plugin.run_generators(src, gen, plugin._plugin_toml(src), EM10II), gen
+
+
+def runs(src) -> int:
+    log = src / "runs.log"
+    return len(log.read_text().splitlines()) if log.exists() else 0
+
+
+def test_a_failing_generator_fails_the_build_with_its_name_and_error(tmp_path):
+    src = generator_plugin(tmp_path, value=-1)
+    with pytest.raises(
+        plugin.BuildError, match=r"(?s)generator k \(kgen.gen\) failed:.*negative value"
+    ):
+        generate(src)
+
+
+def test_a_generator_must_write_its_outputs(tmp_path):
+    src = generator_plugin(
+        tmp_path, toml=GENERATE_TOML.replace('["k.h"]', '["k.h", "j.h"]')
+    )
+    with pytest.raises(plugin.BuildError, match="generator k did not write j.h"):
+        generate(src)
+
+
+@pytest.mark.parametrize(
+    ("table", "error"),
+    [
+        (
+            '[generate.k]\nmodule = "kgen.gen"\n',
+            "outputs must not be empty",
+        ),
+        ('[generate.k]\nscript = "kgen.gen"\n', "unknown key script"),
+        ("generate = 1\n", "generate must be tables"),
+        (
+            '[generate.".."]\nmodule = "kgen.gen"\noutputs = ["k.h"]\n',
+            "a generator name is [a-z0-9_]+",
+        ),
+        *(
+            (
+                f'[generate.k]\nmodule = "kgen.gen"\noutputs = ["{o}"]\n',
+                f"output '{o}' is not a plain file name",
+            )
+            for o in ("../k.h", "sub/k.h", "/k.h", "..")
+        ),
+        (
+            '[generate.k]\nmodule = "kgen.gen"\noutputs = ["fenykl.h"]\n',
+            "output fenykl.h would shadow the SDK's fenykl.h",
+        ),
+        (
+            '[generate.k]\nmodule = "kgen.gen"\noutputs = ["fenykl_fw.h"]\n',
+            "would shadow the SDK's fenykl_fw.h",
+        ),
+        (
+            '[generate.k]\nmodule = "kgen.gen"\noutputs = ["fenykl_body.h"]\n',
+            "would shadow the SDK's fenykl_body.h",
+        ),
+        (
+            '[generate.k]\nmodule = "kgen.gen"\noutputs = ["k.h"]\n'
+            + '[generate.j]\nmodule = "kgen.gen"\noutputs = ["k.h"]\n',
+            "[generate.j]: output k.h, already under [generate.k]",
+        ),
+    ],
+)
+def test_generator_tables_are_checked(tmp_path, table, error):
+    src = generator_plugin(tmp_path, toml=f'targets = ["em10ii"]\n{table}')
+    with pytest.raises(plugin.BuildError, match=re.escape(error)):
+        generate(src)
+
+
+@needs_toolchain
+def test_generated_headers_are_on_the_include_path(tmp_path):
+    src = generator_plugin(tmp_path, value=42)
+    (src / "main.c").write_text(
+        '#include <fenykl.h>\n#include "k.h"\n'
+        '_Static_assert(K_VALUE == 42, "generated");\n'
+        "void plugin_main(uint32_t b, uint32_t s) { (void)b; (void)s; }\n"
+    )
+    plugin.build(src, tmp_path / "out", EM10II)
+    assert runs(src) == 1
+
+
+def test_a_generator_sees_the_standard_library_before_the_plugin_directory(tmp_path):
+    src = generator_plugin(tmp_path)
+    (src / "csv.py").write_text("raise ImportError('the plugin shadowed csv')\n")
+    (src / "kgen" / "gen.py").write_text(
+        GENERATOR.replace("from fenykl import dsp_pack", "import csv")
+    )
+    generate(src)
+    assert runs(src) == 1
+
+
+def test_a_generators_warnings_reach_the_user(tmp_path, capfd):
+    src = generator_plugin(tmp_path)
+    (src / "kgen" / "gen.py").write_text(
+        GENERATOR.replace("from fenykl import dsp_pack", "import warnings").replace(
+            "    (outdir", '    warnings.warn("look here")\n    (outdir'
+        )
+    )
+    generate(src)
+    err = capfd.readouterr().err
+    assert "generator k:" in err and "UserWarning: look here" in err

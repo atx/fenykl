@@ -12,7 +12,10 @@ dependencies = []
 fenykl = "fenykl.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "numpy>=2.5.5",
+    "pytest>=8",
+]
 
 [build-system]
 requires = ["uv_build>=0.9,<0.13"]
@@ -23,6 +26,8 @@ module-root = "py"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The main plugin's kernel package (sdk/projects/main/pixelart), for its tests.
+pythonpath = ["sdk/projects/main"]
 
 [tool.ruff]
 src = ["py"]

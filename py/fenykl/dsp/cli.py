@@ -130,6 +130,7 @@ def _program_args(parser: argparse.ArgumentParser) -> None:
 
 
 def add_parser(commands: argparse._SubParsersAction) -> None:
+    """The `dsp` command."""
     dsp = commands.add_parser(
         "dsp", help="DSP microcode: listings, DSL source, field table"
     )
