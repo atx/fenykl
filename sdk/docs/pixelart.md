@@ -5,8 +5,8 @@ Experimental, E-M10 II v1.4 only. Three Picture Mode entries in the stock Pictur
 turned into pixel art on its developed YC by DSP kernels (`docs/dsp.md`) inside the still pixel hook
 (`docs/still.md`), before the JPEG encode, and its Rec View shows the same look (section 6.4).
 
-Status (section 7): the live-view preview ran on the camera; the stills and the job on the Rec View
-are simulator only. The kernels are generated at build time (section 5).
+Status (section 7): the live-view preview, the stills and the Rec View ran on the camera with the
+three looks. The kernels are generated at build time (section 5).
 
 ## 1. The looks
 
@@ -155,8 +155,9 @@ against a frame of 16.7 ms (60 per second). Single jobs jitter by up to 1.5 ms o
 - **EXIF** says Natural (the entries store Natural's props).
 - **Time**: the routed develop adds ~0.13 s to a still. The pass's DSP jobs emulate at about 55 ms
   (decimate 12 x 2.8 ms, look 2 x 2.4-3.6 ms, expand 6 x 2.8 ms); its three kernel loads take
-  100-170 ms each as the look kernels do on the camera (section 6.1). The pass took 384-417 ms
-  per silent still and 341-344 ms per mechanical still [camera, 2026-11-30]; capped at 1 s. A
+  100-170 ms each as the look kernels do on the camera (section 6.1). The pass took 230-265 ms
+  (Crisp), 237-272 ms (Handheld-4) and 327-345 ms (Arcade-32) per still, mechanical and silent
+  alike [camera, 2026-12-01]; capped at 1 s. A
   failed pass costs the stock develop on top (~0.4 s).
 - **Memory**: the plugin image and `.bss` must end below 0x60E0C000. The DSP image is outside the
   plugin (`docs/dsp.md` 3). Each kernel's word count and packed size are in its generated header
@@ -318,9 +319,9 @@ PRIM block in use), with the view area: on the LCD with 4:3 a 640 x 480 YUYV ima
   ~60 flips/s, no frame read from the panel block unprocessed [camera] (`docs/dsp.md` 7 for the
   stage's results and what was not checked). The Rec View callback's place in REC_VIEW, the view's
   layout and Rec View Off (section 6.4) [camera].
-- **Simulator and emulator only:** the still pass (`tests/test_pixelart.py` with a stub DSP), the
-  job on the Rec View, the kernels' decoding (`tests/test_dsp.py`), the kernels against the
-  reference (`tests/test_pixelart_kernels.py`), the CPU parameters against the vectors.
-- **Not yet tested:** a pixel still on the camera (the JPEG, the pass's time with its kernel
-  loads, the still kernels' job times), the job on the Rec View and its time, the reload after a
-  still pass.
+- **On the camera, stills:** pixel stills with the three looks, mechanical and silent: the JPEG
+  shows the cell grid, `still look` and the Rec View's `view ...: done` for every still, the stage
+  re-armed about 0.8 s after the shot [camera].
+- **Simulator and emulator only:** the kernels' decoding (`tests/test_dsp.py`), the kernels against
+  the reference (`tests/test_pixelart_kernels.py`), the CPU parameters against the vectors, the
+  still pass's failure paths (`tests/test_pixelart.py` with a stub DSP).
