@@ -9,6 +9,8 @@
  * - panel destroy: drops the widget pointers when the panel is ours (the next panel is created
  *   before the old one is destroyed). Never frees a widget.
  * - GUI app OnMessage: HUD_EVENT, posted by fenykl_hud_tick, sets the widgets' image handles.
+ *   Once per boot it also re-creates an info panel the GUI built before the OnCreate slot was
+ *   replaced, through the stock show-panel event, so that the panel gets the widgets.
  * Each element has three image records: two for its content (the task encodes into the one the GUI
  * side neither holds as newest nor shows, and hands it over with `ready`) and an empty one (all
  * transparent), shown while the element is hidden or fenykl_hud_visible is false. Widget calls run
@@ -29,6 +31,8 @@
 #define HUD_APP_RECTS 0x4Cu		/* gui_app: s16 rects per record */
 #define HUD_APP_RECT 0x4Eu		/* gui_app: s16 rect used */
 #define HUD_EVENT 0x7E47u		/* private GUI event code: no operand in the firmware uses it */
+#define HUD_EV_SHOW_PANEL 0x1100u	/* stock show-panel event: p1 = panel id */
+#define HUD_INFO_PANEL 10		/* gui_cur_panel: the live-view info panel */
 #define HUD_WIDGET_ID 0xF0u		/* + element index; >= 0x96: the panel's id lookup never returns it */
 #define HUD_TYPE_IMAGE 0x8003u
 #define HUD_ISO_ID 0x91u
@@ -83,6 +87,7 @@ static struct {
 	struct hud_widget w[FENYKL_HUD_ELEMS_MAX];
 	void *volatile panel;		/* the panel holding the widgets */
 	volatile bool posted;		/* HUD_EVENT posted, not yet received */
+	volatile bool rebuilt;		/* the one re-create of an info panel built before init tried */
 	unsigned int waits;		/* ticks since the post */
 	uint32_t heap_stack[HUD_HEAP_DEPTH];	/* GUI task */
 	unsigned int pool_used;		/* words of fenykl_hud_pool given out */
@@ -128,11 +133,17 @@ void fenykl_hud_panel(struct fenykl_hud_panel *p)
 	p->vtable = fenykl_dram_ptr(p->obj, 4) ? fenykl_rd32(p->obj) : 0;
 }
 
+/* Live view with the info display requested. */
+static bool hud_info_display(void)
+{
+	return fenykl_gui_live_view() && fenykl_rd32(FW_GUI_DISP_REQ) == HUD_DISP_REQ_INFO;
+}
+
 bool fenykl_hud_visible(void)
 {
 	if (fenykl_rd16(FW_GPI_HIDE_MASK) & HUD_LAYER1_HIDDEN)
 		return false;
-	if (!fenykl_gui_live_view() || fenykl_rd32(FW_GUI_DISP_REQ) != HUD_DISP_REQ_INFO)
+	if (!hud_info_display())
 		return false;
 	if (fenykl_hud_output() == FENYKL_HUD_OUT_NONE)
 		return false;
@@ -289,14 +300,35 @@ static bool hud_live(void)
 	return hn.panel && hn.panel == screen;
 }
 
+/* The info panel is on screen in still live view but holds no widgets of ours: built before the
+   OnCreate slot was replaced. The id alone is not enough: ShowPanel sets it while the show event
+   is still queued, with the old panel object on screen. */
+static bool hud_stale_panel(void)
+{
+	struct fenykl_hud_panel p;
+
+	fenykl_hud_panel(&p);
+	return p.id == HUD_INFO_PANEL && p.vtable == FW_GUI_INFO_PANEL_VTABLE &&
+	       (void *)p.obj != hn.panel && hud_info_display();
+}
+
 static int hud_app_message(void *app, unsigned int code, unsigned int p1, void *p2)
 {
 	if ((code & 0xFFFFu) != HUD_EVENT || hud_on_cpu1())
 		return fw_orig_gui_app_message(app, code, p1, p2);
-	bool live = hud_live(), visible = fenykl_hud_visible();
-
 	hn.posted = false;
 	hn.st.messages++;
+	if (!hn.rebuilt && hud.count && hud_stale_panel()) {
+		/* one try: a create that fails must not repeat */
+		hn.rebuilt = true;
+		/* what the GUI loop runs for a dequeued show-panel event (stock OnMessage -> 0x6096C89A
+		   -> 0x609371DA -> app vt+0x300 0x60961118): a new panel 10, built through our OnCreate,
+		   then the old one destroyed */
+		fw_orig_gui_app_message(app, HUD_EV_SHOW_PANEL, HUD_INFO_PANEL, NULL);
+		hn.st.rebuilds += hud_live();
+	}
+	bool live = hud_live(), visible = fenykl_hud_visible();
+
 	/* hud_want takes new records also without a widget on screen, so the task can encode the next
 	   ones; the next create shows the newest */
 	for (unsigned int i = 0; i < hud.count; i++) {
@@ -365,7 +397,10 @@ void fenykl_hud_tick(void)
 			want_post = want_post || w->obj;
 		}
 	}
-	if (!want_post || !hud_live()) {
+	/* the stale panel has none of our widgets, so it needs a post of its own */
+	bool rebuild = !hn.rebuilt && n && hud_stale_panel();
+
+	if (!rebuild && (!want_post || !hud_live())) {
 		hn.waits = 0;
 		return;
 	}

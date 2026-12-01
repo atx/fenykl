@@ -79,7 +79,8 @@ static struct {
 	struct sim_widget w[SIM_WIDGETS];
 	uint32_t vtable[0x98 / 4];	/* +0x94: sim_attach */
 	unsigned int widgets, handles, posts, flushes, stock_create, stock_destroy, stock_msg;
-	uint32_t post_code;
+	uint32_t post_code, msg_code, msg_p1;
+	uint32_t (*show_panel)(uint32_t id);	/* the stock OnMessage's show-panel event (0x1100) */
 	bool refuse_create, refuse_append, refuse_post;
 } sim_gui;
 
@@ -162,9 +163,16 @@ uint32_t c_panel_destroy(void)
 	return 0;
 }
 
+/* stock OnMessage(app@A0, code@D0, p1@D1) */
 uint32_t c_app_message(void)
 {
+	uint32_t code = mreg[2] & 0xFFFFu, p1 = mreg[3];
+
 	sim_gui.stock_msg++;
+	sim_gui.msg_code = code;
+	sim_gui.msg_p1 = p1;
+	if (code == 0x1100 && sim_gui.show_panel)
+		return sim_gui.show_panel(p1);
 	return SIM_STOCK_MSG;
 }
 

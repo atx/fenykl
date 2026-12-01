@@ -168,9 +168,23 @@ comes back with it, with no erase.
   comes from the panel's GUI heap pool and the panel's OnDestroy deletes it with its own
   destructor), appended to the panel's child list (drawn last, on top of the stock items), attached
   (vt+0x94) and given the image it should show. An element added later gets its widget at the next
-  create: at boot `main` adds its elements before the GUI first builds the panel (about 3 s after
-  power-on); if the panel is up already, the HUD appears after the next menu, playback or movie
-  visit.
+  create.
+- **Re-create at boot:** the GUI may build panel 10 before `fenykl_hud_init` replaced its OnCreate
+  (seen on the camera when the GUI shows the info panel first at power-on), so it holds no widgets.
+  Once per boot, the first time a `fenykl_hud_tick` with elements finds such a stale panel on screen
+  (at any point of the boot), it posts 0x7E47. Stale: `gui_cur_panel` (0x615F63B8) is 10, the object
+  at app+0x19C has the info panel's vtable (`gui_info_panel_vtable`; the id alone is set by
+  ShowPanel while its 0x1100 is still queued, with the old object on screen), that object is not the
+  one holding the widgets, and the GUI is in live view with display request 0xF001 (this last gate
+  keeps the re-create out of transitions such as the magnify frame and Rec View; static analysis
+  does not show it is needed). The OnMessage wrapper checks again in the GUI task and calls the
+  stock OnMessage with event 0x1100, p1 = 10: what the GUI loop runs for a dequeued ShowPanel event
+  (0x6096311B -> 0x6096C89A -> 0x609371DA -> app vt+0x300 0x60961118), which builds the new panel
+  through our OnCreate and then destroys the old one, without ShowPanel's (0x60A6DE03) transition
+  resets. The new panel's init update re-registers its popup items and re-reads every data slot its
+  OnDataChanged handles, before the old panel is destroyed. One try per boot (`rebuilds` counts the
+  ones that left the widgets on screen); `main` calls `fenykl_hud_tick` only after adding all its
+  elements, and a library user must do the same.
 - **Destroy:** the wrapper only drops the widget pointers when the panel is the one holding them
   (the next panel is created before the old one is destroyed). The library never frees a widget.
 - **Updates:** each element has three stock image records (type 0x0E, 8 bpp, fmt 0x03 bitmap read
@@ -182,10 +196,11 @@ comes back with it, with no erase.
   it should. The OnMessage wrapper takes the new records and sets each such widget's image handle
   (`gui_image_set_handle`), which invalidates its rect; the GUI repaints it with its background
   (type 0x0E is a transparent type), so a transparent element loses its old pixels. Widgets are
-  touched only while their panel is the one on screen; without one nothing is posted and the next
-  create shows the newest records. An event that has not arrived after 5 ticks is posted again
-  (`unstuck`; GESetEvent can report a post it did not queue); a refused post (`post_fail`) is
-  retried at the next tick. So at most one event and one D-cache write-back per tick.
+  touched only while their panel is the one on screen; without one nothing is posted (except for
+  the re-create at boot) and the next create shows the newest records. An event that has not
+  arrived after 5 ticks is posted again (`unstuck`; GESetEvent can report a post it did not
+  queue); a refused post (`post_fail`) is retried at the next tick. So at most one event and one
+  D-cache write-back per tick.
 - **Visible INFO screens:** the panel carries the widgets on every INFO screen, so the library
   shows the empty image while `fenykl_hud_visible` is false (another INFO screen, display off or
   closed, layer 1 masked) or the element is hidden, and its content again when visible; each tick
@@ -213,7 +228,7 @@ comes back with it, with no erase.
   firmware. The records sit in the library's state. GUI heap: 416 B per widget on the camera,
   returned with the panel.
 - **Counters** (`struct fenykl_hud_stats`): `creates`, `made`, `failed` (factory or child list
-  refused, unexpected rect count), `destroys`, `heap_free` (free bytes of the panel's GUI heap pool
+  refused, unexpected rect count), `destroys`, `rebuilds` (re-creates at boot, 0 or 1), `heap_free` (free bytes of the panel's GUI heap pool
   after the last create), `posts`, `post_fail`, `unstuck`, `messages`, `swaps`, `cpu1`, `nofont`,
   `glyph_miss`.
 - **Colours:** only indices below 0x80 reach the display (128-entry hardware palette). The stock

@@ -7,7 +7,10 @@
  * the factory, attach and the shown image per element at a panel create, one post per tick for
  * every change, the swaps in the GUI task (records decoded and compared with the rendered bitmaps), the empty image while
  * hidden or on another INFO screen, a lost and a refused post, the panel's destroy, the next panel
- * showing the newest content, refused widgets and CPU1 calls. plugin_main sets sim_exit_code to
+ * showing the newest content, refused widgets and CPU1 calls; the one re-create at boot of an info
+ * panel built before fenykl_hud_init, through the stock OnMessage's show-panel event (mocked as the
+ * firmware's: new panel through the OnCreate slot, then the old one through the destroy slot), and
+ * the cases that must not re-create. plugin_main sets sim_exit_code to
  * the mask of failed checks below, or 16 + the number of the first failed widget step (0 = pass).
  */
 #include "sim_hud.h"
@@ -218,9 +221,14 @@ static int sim_create(unsigned int p)
 	return fw_call_gui_panel_create(SIM_U32(fenykl_slot_info_panel_create.address), sim_panels[p]);
 }
 
+static void sim_destroy_obj(void *panel)
+{
+	fw_call_gui_obj_method(SIM_U32(fenykl_slot_info_panel_destroy.address), panel);
+}
+
 static void sim_destroy(unsigned int p)
 {
-	fw_call_gui_obj_method(SIM_U32(fenykl_slot_info_panel_destroy.address), sim_panels[p]);
+	sim_destroy_obj(sim_panels[p]);
 }
 
 static int sim_message(unsigned int code)
@@ -423,6 +431,102 @@ static int sim_check_updates(void)
 	       sim_gui.stock_destroy == 3 ? 0 : 24;
 }
 
+/* --- the re-create at boot --- */
+
+#define SIM_MENU_VTABLE 0x60C2A768u	/* the menu panel's class */
+#define SIM_NEXT_PANEL 1u		/* sim_panels index the show-panel mock builds */
+
+static uint32_t sim_stale[0x20 / 4];	/* an info panel the GUI built before fenykl_hud_init */
+
+/* The app show-panel method: the new panel created through the OnCreate slot and put on screen,
+   then the old one destroyed. */
+static uint32_t sim_show_panel(uint32_t id)
+{
+	void *old = (void *)sim_app[0x19C / 4];
+
+	if (id != 10 || sim_create(SIM_NEXT_PANEL) != 1)
+		return 0;
+	sim_screen(SIM_NEXT_PANEL);
+	sim_destroy_obj(old);
+	return 1;
+}
+
+/* A tick and the event in the GUI task; 1 if neither posted nor re-created. */
+static int sim_no_rebuild(void)
+{
+	unsigned int posts = sim_gui.posts, msgs = sim_gui.stock_msg;
+
+	fenykl_hud_tick();
+	sim_message(SIM_EVENT);
+	return sim_gui.posts == posts && sim_gui.stock_msg == msgs;
+}
+
+static int sim_check_rebuild(void)
+{
+	struct fenykl_hud_stats st, st0;
+	unsigned int msgs, destroys;
+
+	sim_gui.show_panel = sim_show_panel;
+	sim_panels[0][0] = sim_panels[1][0] = sim_stale[0] = FW_GUI_INFO_PANEL_VTABLE;
+	SIM_U16(FW_GUI_CUR_PANEL) = 10;
+	/* the panel on screen holds the widgets */
+	sim_create(0);
+	sim_screen(0);
+	if (!sim_no_rebuild())
+		return 25;
+	/* the stale panel replaces it: wrong id, wrong class, not live view, another display */
+	sim_destroy(0);
+	sim_app[0x19C / 4] = (uint32_t)sim_stale;
+	SIM_U16(FW_GUI_CUR_PANEL) = 11;
+	if (!sim_no_rebuild())
+		return 26;
+	SIM_U16(FW_GUI_CUR_PANEL) = 10;
+	sim_stale[0] = SIM_MENU_VTABLE;
+	if (!sim_no_rebuild())
+		return 27;
+	sim_stale[0] = FW_GUI_INFO_PANEL_VTABLE;
+	SIM_U8(SIM_STATE) = 0x09;
+	if (!sim_no_rebuild())
+		return 28;
+	SIM_U8(SIM_STATE) = 0x08;
+	SIM_U32(FW_GUI_DISP_REQ) = 0xF003;
+	if (!sim_no_rebuild())
+		return 29;
+	SIM_U32(FW_GUI_DISP_REQ) = 0xF001;
+	fenykl_hud_get_stats(&st0);
+	if (st0.rebuilds)
+		return 30;
+	/* posted without widgets on screen; the event re-creates the panel through our OnCreate */
+	unsigned int posts = sim_gui.posts;
+
+	destroys = sim_gui.stock_destroy;
+	msgs = sim_gui.stock_msg;
+	fenykl_hud_tick();
+	if (sim_gui.posts != posts + 1 || sim_gui.post_code != SIM_EVENT)
+		return 31;
+	sim_message(SIM_EVENT);
+	fenykl_hud_get_stats(&st);
+	if (sim_gui.stock_msg != msgs + 1 || sim_gui.msg_code != 0x1100 || sim_gui.msg_p1 != 10 ||
+	    sim_app[0x19C / 4] != (uint32_t)sim_panels[SIM_NEXT_PANEL] ||
+	    sim_gui.stock_destroy != destroys + 1)
+		return 32;
+	if (st.rebuilds != 1 || st.creates != st0.creates + 1 || st.made != st0.made + SIM_ELEMS ||
+	    st.destroys != st0.destroys || !sim_shows_all(true))
+		return 33;
+	/* the new panel is live: updates reach it */
+	fenykl_hud_draw(&sim_elems[1], sim_pattern, (void *)17);
+	fenykl_hud_tick();
+	sim_message(SIM_EVENT);
+	if (sim_gui.posts != posts + 2 || sim_gui.stock_msg != msgs + 1 || !sim_shows_all(true))
+		return 34;
+	/* once per boot */
+	sim_app[0x19C / 4] = (uint32_t)sim_stale;
+	if (!sim_no_rebuild())
+		return 35;
+	fenykl_hud_get_stats(&st);
+	return st.rebuilds == 1 && st.creates == st0.creates + 1 ? 0 : 35;
+}
+
 void plugin_main(uint32_t load_base, uint32_t image_size)
 {
 	(void)load_base;
@@ -449,5 +553,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	}
 	if (!step)
 		step = sim_check_updates();
+	if (!step)
+		step = sim_check_rebuild();
 	sim_exit_code = step ? 16u + (uint32_t)step : 0;
 }

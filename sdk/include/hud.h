@@ -128,6 +128,7 @@ struct fenykl_hud_stats {
 	uint32_t made;		/* widgets made in them */
 	uint32_t failed;	/* widgets the factory or the panel's child list refused */
 	uint32_t destroys;	/* destroys of the panel holding the widgets */
+	uint32_t rebuilds;	/* info panel re-created because it was built before fenykl_hud_init */
 	uint32_t heap_free;	/* GUI heap free bytes of that panel's pool after the last create */
 	uint32_t posts;		/* update events posted by fenykl_hud_tick */
 	uint32_t post_fail;	/* of those, refused by the GUI queue */
@@ -141,8 +142,9 @@ struct fenykl_hud_stats {
 
 /* Checks the stock record the widgets are made from, sets the INFO screens in which elements are
    shown (FENYKL_HUD_INFO bits) and replaces the info panel's create and destroy and the GUI app's
-   message slots, all or nothing. Elements get their widgets when the GUI next builds the panel.
-   0 or FENYKL_HUD_E*. */
+   message slots, all or nothing. Elements get their widgets when the GUI next builds the panel;
+   the first time a tick with elements finds the info panel on screen without the widgets (built
+   before this call), it is re-created (once per boot). 0 or FENYKL_HUD_E*. */
 int fenykl_hud_init(uint32_t states) FENYKL_CPU0_ONLY("fenykl_hud_init");
 /* After fenykl_hud_init: checks e's rectangle and allocates its bitmaps; e is not shown until
    fenykl_hud_text. 0 or FENYKL_HUD_E*. */
@@ -162,7 +164,8 @@ int fenykl_hud_image(uint16_t id, uint8_t *px, int max, int *w, int *h);
 /* Unpublishes e: the next fenykl_hud_tick shows the empty image. */
 void fenykl_hud_hide(struct fenykl_hud_elem *e) FENYKL_CPU0_ONLY("fenykl_hud_hide");
 /* Call every ~100 ms from the task: encodes the changed elements and posts one GUI event for all that show other than they should (content while
-   visible, else the empty image). */
+   visible, else the empty image), or for the one re-create of an info panel built before
+   fenykl_hud_init: call it only after all elements are added. */
 void fenykl_hud_tick(void) FENYKL_CPU0_ONLY("fenykl_hud_tick");
 /* Width of s (its widest line) in pixels in style (enum fenykl_hud_style) with the current font,
    or FENYKL_HUD_ENOFONT / EGLYPH. */

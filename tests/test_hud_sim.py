@@ -8,7 +8,8 @@ dumps each rendered rectangle; this file builds the font and image tables it ser
 dumps. The image table holds the firmware's own encoded image bytes, read from the stock firmware at
 test time. test_hud_em10ii.c checks the E-M10 II visibility predicate (GUI state,
 display request, output device, INFO screen property), the output device, the palette pick and the
-widget backend (sdk/lib/hud_em10ii.c) against the mocks of fw_em10ii.S."""
+widget backend (sdk/lib/hud_em10ii.c, with the one re-create at boot of an info panel built
+before the init) against the mocks of fw_em10ii.S."""
 
 import math
 import struct
