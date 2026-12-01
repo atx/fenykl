@@ -20,7 +20,8 @@
          before the still pass and the still pass before the Rec View; a Rec View that begins
          inside the arm (its kernel load), or begins and ends there, finds the stage disarmed
          after the tick
-     8   the watchdog: setups advancing never trip; 100 ms without one disarms, the stage stays
+     8   the watchdog: setups advancing never trip, nor a 150 ms stop (live view at AF end);
+         250 ms without one disarms, the stage stays
          off for 2 s (no arm), then arms again
      16  a look change: Crisp to Arcade-32 disarms, the arm answers EBUSY until the stage is idle
          (no arm counted, reason busy), then arms Arcade-32 (three fixes: the stats at T + 960 x
@@ -463,6 +464,12 @@ static uint32_t t_watchdog(void)
 	unsigned int arms = t.arms;
 
 	t_ticks(6);
+	if (!t.armed || mpxlv_stats.trips)
+		return 8;
+	t.frames = false;
+	t_ticks(150000u / T_TICK_US);
+	t.frames = true;
+	t_ticks(2);
 	if (!t.armed || mpxlv_stats.trips)
 		return 8;
 	t.frames = false;

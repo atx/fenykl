@@ -8,7 +8,7 @@
  * it settled (reason busy, flag); after MPXLV_SETTLE_US of WAIT one warning with the settle's
  * state, disarm and the watchdog's 2 s pause. A failing gate disarms, every tick, so that lvc1
  * unarms the flag after its hold; each change of the reason logs one line. While armed:
- *   - the watchdog: the stage's setup count (one per frame) unchanged for 100 ms disarms, and the
+ *   - the watchdog: the stage's setup count (one per frame) unchanged for 250 ms disarms, and the
  *     stage stays off for 2 s (live view stopped moving);
  *   - a lost run (a job past the cmd 0xE bound, lvc1.h): the stage starts no program until the
  *     next arm; disarm and the watchdog's 2 s pause. The arm after a second one within 10 s

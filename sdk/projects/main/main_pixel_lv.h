@@ -22,7 +22,8 @@
 #define MPXLV_PITCH 3840u		/* bytes per row of a live-view block */
 #define MPXLV_IMAGE_X 80u		/* bytes: the 640-pixel image at x 40 */
 #define MPXLV_STATS_OFF (960u * MPXLV_PITCH)	/* row 960: the stats side output, pitch 3840 */
-#define MPXLV_WATCHDOG_US 100000u	/* no setup this long while armed: disarm */
+/* No setup this long while armed: disarm. Live view itself stops for up to ~140 ms when AF ends. */
+#define MPXLV_WATCHDOG_US 250000u
 #define MPXLV_PAUSE_US 2000000u		/* ... and stay off this long; also after a lost run, a long WAIT */
 #define MPXLV_SHOT_US 500000u		/* no arm this long after a part of the shot ended */
 /* The arm's WAIT this long (the flag did not settle): disarm and pause. Live view returning from

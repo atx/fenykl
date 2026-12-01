@@ -211,8 +211,9 @@ EVF and HDMI show stock live view.
   after MENU or playback while live view refills; 4 s of WAIT: one warning, disarm and the
   watchdog's pause); the flag goes off at the first tick 100 ms after the stage's disarm, after a
   still pass at its end (`docs/dsp.md` 7). While armed:
-  - **Watchdog:** the stage's setup count (one per frame, run or not) unchanged for 100 ms
-    disarms; the stage stays off for 2 s, then arms again.
+  - **Watchdog:** the stage's setup count (one per frame, run or not) unchanged for 250 ms
+    disarms; the stage stays off for 2 s, then arms again. Stock live view stops for up to
+    ~140 ms when AF ends, also without the stage [camera].
   - **Look change:** disarm; the arm of the new look answers EBUSY until the stage is idle (no
     setup for 100 ms after the disarm), then arms it.
   - **Lost run:** a stage job past the cmd 0xE bound (0xA111) shows as a run whose T MVR did not
