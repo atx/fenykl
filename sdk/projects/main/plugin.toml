@@ -25,3 +25,22 @@ sources = ["act_shot.c"]
 # The R/B swap: no hook, the colour-matrix bases repointed to swapped copies.
 [capabilities.wb_base]
 sources = ["main_rbswap_wb.c", "main_rbswap_base.c"]
+
+# The pixel-art Picture Modes (docs/pixelart.md): three Picture Mode entries, their stills
+# pixelized on the developed YC by DSP kernels (pmode, dsp: opt-in libraries; still: the hook),
+# their live-view preview in the live-view DSP stage (lvc1, lvfx) and their Rec View (still).
+[capabilities.pmode]
+sources = ["main_pixel.c", "main_pixel_still.c", "main_pixel_cpu.c", "main_pixel_kernels.c",
+           "main_pixel_lv.c", "main_pixel_track.c", "main_pixel_recview.c"]
+
+[capabilities.dsp]
+
+[capabilities.lvfx]
+
+[capabilities.still]
+
+# The DSP kernels' packed headers, generated at build time (docs/pixelart.md).
+[generate.pixelart]
+module = "pixelart.gen"
+outputs = ["pixelart_crisp.h", "pixelart_arcade32.h", "pixelart_handheld4.h",
+           "pixelart_still_decimate.h", "pixelart_still_expand.h"]

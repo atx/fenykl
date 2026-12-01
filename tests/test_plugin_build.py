@@ -377,6 +377,25 @@ def test_main_links_the_lens_features_and_the_button_function_for_the_em10ii(tmp
 
 
 @needs_toolchain
+def test_main_links_the_pixel_picture_modes_for_the_em10ii(tmp_path):
+    """The pixel-art Picture Modes: the opt-in pmode, dsp and lvfx libraries, the still hook and the
+    live-view preview in the live-view DSP stage."""
+    plugin.build(MAIN_DIR, tmp_path, EM10II)
+    symbols = (tmp_path / "plugin.map").read_text()
+    for name in (
+        "main_pixel_tick",
+        "mpx_still_run",
+        "fenykl_pmode_start",
+        "fenykl_dsp_init",
+        "fenykl_still_install",
+        "fenykl_still_dial_pasm",
+        "mpxlv_tick",
+        "fenykl_lvc1_arm",
+        "fenykl_lvfx_gate",
+    ):
+        assert f" {name}\n" in symbols
+
+
 @needs_toolchain
 def test_main_builds_without_the_body_capabilities(tmp_path):
     """A body with the HUD, settings tab and Button Function entries but none of main's body

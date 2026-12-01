@@ -1,7 +1,8 @@
 /*
  * main: the polished daily-use plugin. Starts logging, configuration, the settings tab
  * (sdk/lib/ui.c) and the HUD library, and runs every feature's tick, the Button Function entry
- * (main_fn.c) and the R/B swap's task side (main_rbswap*.c) from one task loop. Log:
+ * (main_fn.c), the R/B swap's task side (main_rbswap*.c) and the pixel-art Picture Modes
+ * (main_pixel*.c) from one task loop. Log:
  * C:\FENYKL.LOG; options: C:\FENYKL.CF0/CF1. A target without the hud capability gets no HUD
  * (MAIN_HUD), one without the fnfunc capability no Button Function entry.
  */
@@ -77,6 +78,7 @@ static void main_log_apply(const struct fenykl_cfg_opt *o, int32_t old)
 		fenykl_log_set_level(main_feats[i]->log, level);
 	main_fn_set_level(level);
 	main_rbswap_set_level(level);
+	main_pixel_set_level(level);
 	if (o)
 		fenykl_log_info(&main_log, "log level %s (was %s)", main_log_names[main_log_level],
 				main_log_names[old]);
@@ -243,12 +245,12 @@ static void main_status(const struct fenykl_hud_stats *hs)
 #if MAIN_HUD
 	fenykl_log_info(&main_log, "status t %u drawing %d, hud creates %u made %u", main_st.ticks,
 			main_st.drawing, hs->creates, hs->made);
-	fenykl_log_info(&main_log, "  fail %u destroys %u heap free %u posts %u", hs->failed,
-			hs->destroys, hs->heap_free, hs->posts);
-	fenykl_log_info(&main_log, "  post_fail %u unstuck %u msgs %u swaps %u", hs->post_fail,
-			hs->unstuck, hs->messages, hs->swaps);
-	fenykl_log_info(&main_log, "  cpu1 %u nofont %u miss %u", hs->cpu1, hs->nofont,
-			hs->glyph_miss);
+	fenykl_log_info(&main_log, "  fail %u destroys %u rebuilds %u heap free %u", hs->failed,
+			hs->destroys, hs->rebuilds, hs->heap_free);
+	fenykl_log_info(&main_log, "  posts %u post_fail %u unstuck %u msgs %u", hs->posts,
+			hs->post_fail, hs->unstuck, hs->messages);
+	fenykl_log_info(&main_log, "  swaps %u cpu1 %u nofont %u miss %u", hs->swaps, hs->cpu1,
+			hs->nofont, hs->glyph_miss);
 #else
 	(void)hs;
 	fenykl_log_info(&main_log, "status t %u", main_st.ticks);
@@ -262,6 +264,7 @@ static void main_status(const struct fenykl_hud_stats *hs)
 			main_feats[i]->status();
 	main_fn_status();
 	main_rbswap_status();
+	main_pixel_status();
 }
 
 void plugin_main(uint32_t load_base, uint32_t image_size)
@@ -273,6 +276,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	fenykl_log_info(&main_log, "main, load %08x size %x, log init %d", load_base,
 			image_size, r);
 	main_start_cfg();
+	main_pixel_start();
 #if FENYKL_HAS_WB_BASE
 	main_rbswap_start();
 #endif
@@ -297,9 +301,12 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 #endif
 		main_log_gui();
 		main_fn_tick();
+		main_pixel_lv_tick();
 		main_rbswap_tick();
-		if (slow)
+		if (slow) {
 			fenykl_ui_tick();
+			main_pixel_tick();
+		}
 		for (unsigned int i = 0; main_st.drawing && main_feats[i]; i++)
 			if (main_st.started[i] && main_st.ticks % main_feats[i]->period == 0)
 				main_feats[i]->tick();

@@ -74,6 +74,39 @@ static inline void main_fn_status(void)
 }
 #endif
 
+/* The pixel-art Picture Modes (main_pixel*.c), plugin task, every MAIN_SLOW ticks; their
+   live-view preview (main_pixel_lv.c) every tick. */
+#define MAIN_PIXEL (FENYKL_HAS_PMODE && FENYKL_HAS_DSP && FENYKL_HAS_STILL && FENYKL_HAS_LVFX)
+#if MAIN_PIXEL
+/* Starts the Picture Mode library (after fenykl_cfg_init). */
+void main_pixel_start(void);
+void main_pixel_tick(void);
+void main_pixel_lv_tick(void);
+void main_pixel_status(void);
+void main_pixel_set_level(unsigned int level);
+#else
+static inline void main_pixel_start(void)
+{
+}
+
+static inline void main_pixel_tick(void)
+{
+}
+
+static inline void main_pixel_lv_tick(void)
+{
+}
+
+static inline void main_pixel_status(void)
+{
+}
+
+static inline void main_pixel_set_level(unsigned int level)
+{
+	(void)level;
+}
+#endif
+
 /* The "Image" page of the R/B swap option (main_rbswap.c). */
 #if FENYKL_HAS_WB_BASE
 extern const struct fenykl_cfg_group main_grp_image;

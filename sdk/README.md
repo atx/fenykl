@@ -26,12 +26,20 @@ monitor; `main` and
 | E-M10 II settings tab (`lib/ui.c` + `lib/ui_em10ii.c`) and configuration | simulator (`tests/test_sim.py`, `ui_em10ii`); the tab mechanism (Custom tab L, native rows, patched stock pickers) ran on the camera in a probe plugin (2026-11-19); this library **works on the camera** (2026-11-20: the main plugin's tab with sets saved and kept over a reboot; 41 rows on 6 pages, ENUMs up to 26 names, the removal; `docs/ui.md` 7); its own tab icon **works on the camera** (2026-11-20). `cfg` save to `C:\FENYKL.CF0` and reload after a power cycle **work on the camera** (2026-10-23) |
 | event layer (`lib/event.c`) | simulator (`tests/test_sim.py`, `fnfunc_em10ii`); a pass-through handler ran on the camera (`docs/fnfunc.md`) |
 | Button Function entries (`lib/fnfunc_em10ii.c`) | simulator (`tests/test_sim.py`, `fnfunc_em10ii`); Fn3's entry and press listener ran on the camera, Fn1/Fn2/REC/L-Fn and main's screenshot through it not yet |
+| Picture Mode entries (`lib/pmode_em10ii.c`, `lib/pmode_rule_em10ii.c`, `pmode` capability, opt-in, values 0x16..0x18) | simulator (`tests/test_pmode.py`, one and three entries); **ran on the camera** with the main plugin's three entries: install, menu and SCP strip selection, start on the saved entry, borrowed icons in the SCP strip and the live-view indicator; the full SCP cell, header and title wrappers simulator only (`docs/pmode.md`) |
 | card gate at run time (`fenykl_usb_cable_present`, `fenykl_card_io_allowed`; the logging library holds its flushes) | not run on the camera: once a cable was seen the gate stays closed until power-off (Cable at run time) |
-| E-M10 II HUD (`lib/hud.c` + `lib/hud_em10ii.c` + `lib/hud_rle.c`: elements as stock image widgets on the live-view info panel through three GUI slots, INFO-screen property, palette pick below 0x80, camera font and live-view images) | simulator (`tests/test_hud_sim.py`: text with the E-M10 II font and images, the visibility predicate, output device, palette pick, the widget backend against GUI mocks, the encoder); camera: the widget mechanism with one widget (2026-11-17: shown on every still INFO screen on LCD and EVF, gone in movie and the menu, no GUI heap leak over 28 panel builds); the overlay it replaces drew `projects/main`'s blocks (2026-10-23) |
+| E-M10 II HUD (`lib/hud.c` + `lib/hud_em10ii.c` + `lib/hud_rle.c`: elements as stock image widgets on the live-view info panel through three GUI slots, INFO-screen property, palette pick below 0x80, camera font and live-view images) | simulator (`tests/test_hud_sim.py`: text with the E-M10 II font and images, the visibility predicate, output device, palette pick, the widget backend against GUI mocks, the encoder); camera: the widget mechanism with one widget (2026-11-17: shown on every still INFO screen on LCD and EVF, gone in movie and the menu, no GUI heap leak over 28 panel builds); the one re-create at boot of a panel built before the init: simulator only; the overlay it replaces drew `projects/main`'s blocks (2026-10-23) |
 | E-M10 II own contrast client (`lib/afc.c` with `arch/em10ii/fenykl_body.h`) and `projects/main`'s focus meter | **works on the camera** (2026-10-26): the read-only meter in S-AF and C-AF; in MF 4 attaches, callbacks in an ISR at 31 or 64 frames/s, every stop done, S-AF locking after MF, no error, no call on another core. Not run: a half press while attached |
 | E-M10 II pre-capture (`lib/precap_em10ii.c`, `precap` capability) and `projects/main`'s option and `PRE` tag | builds; the mechanism (injected press, hold 6, commit, cancel, fail-safes) **works on the camera** in a prototype plugin (2026-10-28: 7 silent H bursts, 46 files matching the log); the library form in `projects/main` tried by hand (2026-10-28), without a log check |
+| E-M10 II still pixel hook (`lib/still_em10ii.c`, `still` capability) | simulator (`tests/test_still.py`); **ran on the camera** in the main plugin: the pixel looks applied to stills (silent and mechanical shutter) and the Rec View hook showing the look (`docs/still.md` 6) |
+| E-M10 II live-view gate (`lib/lvfx_em10ii.c`, `lvfx` capability, opt-in) | simulator through its users (stubbed); **runs on the camera** as the pixel preview's gate (`docs/dsp.md` 7) |
 | E-M10 II dev monitor (`lib/devmon_*.c`, opt-in `devmon` capability, `projects/devmon1`, `fenykl dev`, `fenykl tp build`) | **works on the camera** (2026-11-17, relay boot): the access point, protocol v1 PING, READ (505 KiB/s with 8 KiB pieces and a 1 ms pause), WRITE and read-back, a test program, FENYKL.* put/get/del, the name refusals, the power-off sequence; KEY, the FENYKL.BIN refusal, the WRITE deny ranges, the cached WRITE, `fenykl dev screen` (OSD layers to PNG), the memory sampler (`fenykl dev sample`), the read-only photo and screenshot fetch and FLIST: simulator and host tests only (`tests/test_devmon.py`) |
+| E-M10 II own DSP programs (`lib/dsp_*_em10ii.c`, opt-in `dsp` capability, `docs/dsp.md`) | **simulator and host tests only** (`tests/test_dsp.py`): the CPU1 setup wrapper, the packed-body decoder, the image admission, the request checks, the status mapping and the shutdowns; the relocated start of an image through the same setup slot ran on the camera from the exec region; this library's image load and its cmd 0xE wrapper ran on the camera through the live-view stage, its cmd 0xF jobs not yet |
+| E-M10 II live-view DSP stage (`lib/lvc1_em10ii.c`, `lib/lvc1/leaf.S`, `include/lvc1.h`, with the `dsp` capability, `docs/dsp.md` 7) | simulator (`tests/test_lvc1.py`: the install, both leaves, the flag's order, the wrapper, the hold, lost runs); **ran on the camera** with the three pixel-art looks in LCD still live view (`docs/dsp.md` 7); not checked: movie, EVF, HDMI |
+| `projects/main`'s pixel-art Picture Modes (`main_pixel*.c`: three Picture Mode entries, stills pixelized on the developed YC by DSP kernels, `docs/pixelart.md`) | simulator (`tests/test_pixelart.py`: the CPU parameters against the looks' reference vectors (`tests/test_pixelart_vectors.py`), the still pass and the Rec View with a stub DSP); the kernels bit-exact on the DSP emulator against the integer reference (`tests/test_pixelart_kernels.py`), generated at build time; the live-view preview, the stills and the Rec View ran on the camera with the three looks (the live-view DSP stage above) |
 | E-M10 II hooks (`arch/em10ii/hooks.c`, CPU0 I-cache invalidate) | simulator (`tests/test_sim.py`, `hooks_em10ii`); the I-cache invalidate verified on the camera with a probe (2026-10); a hook probe installed its hooks on the camera (2026-10-19) and removed them cleanly, CPU0 only (2026-10-20) |
+| E-M10 II one-word code patch (`fenykl_code_patch_word`, `arch/em10ii/hooks.c`) | simulator (`tests/test_sim.py`, `hooks_em10ii`); ran on the camera in the live-view stage's install, which patches both CPU2 call words with it |
+| E-M10 II CPU2 calls (`fenykl_cpu2_call`, CPU2 I-cache clear, `arch/em10ii/cpu2*.c`) | host check of the CPU2 object (`tests/test_cpu2.py`); the same CHCTR sequence ran on CPU1 through cpucall on the camera; on CPU2 it runs in every live-view stage install on the camera (its result in the install's log line), not checked on its own |
 
 ## Development loop
 
@@ -171,6 +179,29 @@ Status: not run on the camera.
 | `cpu1_unproven` | hooks/slots whose CPU1 use is unproven, acknowledged (Hooks) |
 | `cpu1_sources` | source files built as CPU1 code (CPU1; needs the target's `cpu1` capability, which no target has yet) |
 | `[capabilities.<name>]` | per-capability part of the plugin (Body API): `sources` (plugin files built only for targets with capability `<name>`; files listed nowhere are built for every target), `hooks` and `cpu1_unproven` (added to the top-level lists for those targets only). `<name>` must be a capability of some target; a file or a hook may be listed in one place only |
+| `[generate.<name>]` | a build-time generator (Generated sources): `module`, `outputs` |
+
+### Generated sources
+
+A plugin can generate files (C headers of DSP kernels, tables) at build time from Python in its
+own directory instead of checking them in:
+
+```toml
+[generate.pixelart]
+module = "pixelart.gen"                 # a package in the plugin directory
+outputs = ["pixelart_crisp.h"]          # the files generate() writes
+```
+
+`plugin build` runs a fresh interpreter (the one fenykl runs on, with this fenykl first on its path
+and the plugin directory last), imports `module` and calls its `generate(outdir)` with `outdir` =
+`OUTDIR/<camera>/gen/<name>/`, which is on the include path (`#include "pixelart_crisp.h"`). The
+generator may use the standard library and fenykl (fenykl has no other dependency). A generator
+name is `[a-z0-9_]+`; `outputs` are plain file names, each listed by one generator only and none
+named like a header of `include/` or `arch/<camera>/` or like `gen/`'s firmware files.
+
+It runs on every build, each time into an emptied `gen/<name>/`. Its stderr (warnings) is shown, its stdout
+is not. A generator that raises fails the build with its name and its traceback, one that does not
+write all of `outputs` too. Two builds into the same `OUTDIR` at once are not supported.
 
 ### Body API (`include/body.h`)
 
@@ -411,6 +442,48 @@ Rules and limits:
   instruction boundary there (`cw_updateDisplay`); `appevent_post` has two (+1, +3).
   `fenykl_code_patch(addr, from, to, n)` (`fenykl_target.h`) is the same write for any n code bytes
   (only the bytes that differ are stored); `tests/sim/hooks_em10ii` covers it on one byte.
+- **One-word code patch.** `fenykl_code_patch_word(addr, from, to)` replaces one aligned 32-bit
+  code word (values as a 32-bit load reads them) if it still holds `from`, with the same masking,
+  D-cache write-backs, CPU0 I-cache invalidate and readback, but with **one aligned store** through
+  the uncached alias (an unaligned addr is refused, `FENYKL_HOOK_EALIGN`, -4, before anything is
+  done; a wrong word is `FENYKL_HOOK_EBYTES`; on `EVERIFY` and `EICACHE` `from` is stored back, again
+  one store). This is the write for code another core may be running at that moment: an aligned
+  uncached word store is one bus write, so a fetch on any core sees all four old bytes or all four
+  new ones, never a mix (inferred: the firmware shares its cross-core words, cpucall slots and IRQ
+  tables among them, as single uncached word stores). Choose the word
+  so that both values are complete, valid instructions at every instruction boundary inside it
+  (e.g. a `call d32` whose displacement change stays within the word). It does not reach other
+  cores' I-caches: a core holding the line keeps running the old word until the line is refilled
+  or that core invalidates its I-cache (on CPU2 with `fenykl_cpu2_call`, section CPU2 below).
+  Since another core may have fetched `to` already after any return, also an error, the code `to`
+  leads to must stay resident for the boot; undo by patching the word back, never by removing that
+  code.
+- **Exception: the live-view stage's CPU2 patches** (`lib/lvc1_em10ii.c`, `docs/dsp.md` 7). The
+  only non-entry patches of code another core runs, two getter calls of MVR (CPU2 only):
+  - inside `gate_chk` 0x6053CD7D, word 0x6053CD80, `dd 04 2c ff` -> `dd 80 f2 b1`, a call of an
+    SDK leaf in the boot1 0xFF padding at 0x6005C000 (`firmware.toml` `gate_chk_call`, `lvc1_pad`;
+    that range is reserved for it): it turns the deferred-flip stage on in still live view;
+  - inside the frame selector 0x6051E549, word 0x6051E55C, `dd 28 14 01` -> a call of the flag
+    leaf in the payload (`firmware.toml` `mvr_sel_call`; any payload address keeps the
+    displacement's top byte 0, which the build asserts): armed, the selector sees the gate byte 1
+    and stores record +0x25B = 0, so still live view no longer flips each frame at the IPU's
+    mid-pass interrupt (the early flip). Without it a frame the stage works on has been shown
+    before its job; the stage is armed only after this flag settled and the flag unarmed only
+    100 ms or more after the stage.
+
+  They are not hooks: no stub, no C on CPU2; the leaves are 73 and 72 bytes of assembly
+  (`lib/lvc1/leaf.S`; the flag leaf inline in `lvc1_em10ii.c`) that read uncached control words
+  and either tail-jump to the stock getter or, armed, jump on inside `gate_chk` / return a gate
+  byte of 1. Rules: written with `fenykl_code_patch_word` under running live view (both words are
+  a complete `call` at every fetch), only over the stock word; the gate leaf is written once into
+  blank padding before its word and never rewritten afterwards (a CPU2 line may hold it); the flag
+  leaf's DRAM bytes are checked against CPU0's view before its word; behaviour changes only
+  through the control words; CPU2's I-cache is cleared after the stores (`fenykl_cpu2_call`), and
+  a stale line only means a stock call a little longer. Stored under running live view, a word
+  takes effect within one frame: one or two leaf calls per frame, on CPU2 only, none after the
+  stock word is back; armed, the flag leaf keeps +0x25B at 0 in every record at an unchanged flip
+  rate [camera].
+  The SDK never puts a stock word back; the stage and the flag are disarmed instead.
 - The generator **refuses** at build time: non-`call` entries, variadic targets, a `relocate` span
   shorter than the jump or not ending on an instruction boundary, and any entry instruction with
   control flow (branches, calls, returns, loops) or a PC/special-register operand — it re-encodes
@@ -447,7 +520,8 @@ the E-M10 II:
 | `cam_cnt_frame_cb` | `calls` | `void cb(unsigned unk, unsigned events, void *req)`: contrast client frame callback (request +0x4C, events masked by +0x6C: 1 frame start, 2 data complete, 0x200 error; `lib/afc.c`) |
 | `cam_req_done_cb` | `calls` | `void cb(unsigned status, void *req)`: camera request done callback (request +0x38) |
 
-**SDK slots.** The slots of pre-capture and the HUD (`lib/precap_em10ii.c`, `lib/hud_em10ii.c`):
+**SDK slots.** The slots of pre-capture, the HUD and the Picture Mode entries (`lib/precap_em10ii.c`,
+`lib/hud_em10ii.c`, `lib/pmode_em10ii.c`, `lib/pmode_rule_em10ii.c`):
 `target.toml` lists them in `sdk_slots`, the generator emits their descriptors for every plugin, and
 a `plugin.toml` that lists one in `slots` is refused at build time. An SDK hook or slot whose CPU1 scope is
 unproven needs `target.toml`'s acknowledgement, `sdk_cpu1_unproven` (the counterpart of a plugin's
@@ -505,6 +579,24 @@ whole 64-byte lines, zeros in the file), accessed only through `FENYKL_SHARED_PT
 have no cache coherency. `fenykl plugin build` and `fenykl payload pack` print the `.shared`
 placement, and so does `fenykl payload info FENYKL.BIN --elf plugin.elf`.
 
+### CPU2: I-cache clear
+
+`fenykl_cpu2_call(op, wait_ms)` (`fenykl_target.h`, `arch/em10ii/cpu2.c`) posts an SDK function to
+CPU2 with `cpucall_post(fn, tag, 2)`; CPU2's CPUCALL task (0x2015, priority 51) runs it in task
+context. `FENYKL_CPU2_ICACHE` runs `fenykl_icache_invalidate`'s CHCTR sequence on CPU2 with CPU2's
+`PSW.IE` off, the way to make CPU2 refetch a word `fenykl_code_patch_word` changed. CPU2 writes
+its result and then the call's tag to an uncached `FENYKL_SHARED` block; CPU0 waits for that tag
+up to `wait_ms` (1 ms sleeps, 0 = no wait) and returns CPU2's result (0, `FENYKL_ICACHE_EBUSY`/`ETIMEOUT`) or `FENYKL_CPU2_EPOST` (-3, the post was
+refused), `ETIMEOUT` (-4, no answer yet: the call may still run), `EBUSY` (-5, an earlier call has
+not answered, nothing posted) or `EINVAL` (-6); the next call picks up a late answer. One call is
+outstanding at a time, since the block has one writer; the firmware's cpucall ring drops a post when it is full yet
+returns 0, which leaves the call pending and refuses further calls for the boot.
+
+The CPU2 code (`arch/em10ii/cpu2_run.c`) touches only its stack, the shared block, link-time
+addresses and per-core registers, and calls no firmware function (the function records cover CPU0
+and CPU1 only); `tests/test_cpu2.py` checks its object. The sequence is shared with CPU0's through
+`arch/em10ii/icache_seq.h`. Whether ICINV drops a line CPU2 holds is not shown on any core.
+
 ## ABI rules
 
 - Plugin code is GCC mn10300 ABI; the firmware uses the Panasonic ABI. **Every call into the firmware
@@ -550,7 +642,8 @@ placement, and so does `fenykl payload info FENYKL.BIN --elf plugin.elf`.
 `fenykl plugin build DIR [--target CAMERA] [-o OUTDIR]` (default `DIR/build`), for each camera in
 `DIR/plugin.toml` (or only `CAMERA`), into `OUTDIR/<camera>/`, with the files of `arch/<camera>/`:
 
-1. generates `gen/fenykl_fw.h`, `gen/fw_thunks.S`, `gen/fw_symbols.ld` from `firmware.toml`
+1. runs the plugin's generators into `gen/<name>/` unless cached (Generated sources), and
+   generates `gen/fenykl_fw.h`, `gen/fw_thunks.S`, `gen/fw_symbols.ld` from `firmware.toml`
    (function addresses are link-time symbols, as an assembler `.equ` would encode the CALLs wrongly;
    `[data]` addresses are `FW_<NAME>` constants in the header);
 2. compiles `crt0.S`, `arch/<camera>/*.c`, the `lib/*.c` files of its capabilities (a
@@ -558,7 +651,7 @@ placement, and so does `fenykl payload info FENYKL.BIN --elf plugin.elf`.
    (em10ii: `toolchain/cflags`), `-D FENYKL_LOAD_BASE/FENYKL_REGION_END` from `target.toml`,
    `-DFENYKL_TARGET_<CAMERA>=1` and
    `-DFENYKL_HAS_<CAPABILITY>=1` for each of the target's `capabilities`, and
-   `include/`, `arch/<camera>/` on the include path; the files in `cpu1_sources` also get
+   `include/`, `arch/<camera>/`, `gen/` and the generators' `gen/<name>/` on the include path; the files in `cpu1_sources` also get
    `-DFENYKL_CPU1`; the `lib/*.c` files get `-DFENYKL_PLUGIN_CPU1=0|1` (whether the plugin has
    `cpu1_sources`);
 3. links with `link.ld` (`--gc-sections`, which drops the library code a plugin does not use,
@@ -631,7 +724,7 @@ applies that loader's checks in the loader's order (`payload.check_image`).
 | path | purpose |
 |---|---|
 | `include/fenykl.h` | SDK header, camera-independent; includes `fenykl_fw.h` and `fenykl_target.h` |
-| `include/log.h`, `include/cfg.h`, `include/event.h`, `include/fnfunc.h`, `include/hud.h`, `include/ui.h`, `include/shot.h`, `include/precap.h`, `include/devmon.h` | logging, configuration, event layer, Button Function entries, HUD, settings tab, screenshot, pre-capture and dev monitor library APIs |
+| `include/log.h`, `include/cfg.h`, `include/event.h`, `include/fnfunc.h`, `include/hud.h`, `include/ui.h`, `include/shot.h`, `include/precap.h`, `include/devmon.h`, `include/pmode.h` | logging, configuration, event layer, Button Function entries, HUD, settings tab, screenshot, pre-capture, dev monitor and Picture Mode entries library APIs |
 | `include/body.h` | body API: camera state by capability, implemented per camera in `arch/<camera>/fenykl_body.h` (Body API) |
 | `lib/` | SDK library, linked into every plugin (`--gc-sections` drops what is unused) |
 | `lib/start.c` | clears `.bss`, skips a USB boot (`fenykl_usb_attached`), calls `plugin_main` |
@@ -647,7 +740,13 @@ applies that loader's checks in the loader's order (`payload.check_image`).
 | `lib/hud_int.h`, `lib/hud_em10ii.c`, `lib/hud_rle.c` | its camera parts: the GUI image widgets (three slots), visibility (INFO-screen property), output device and palette pick, and the fmt 0x03 encoder of their bitmaps |
 | `lib/shot.c`, `lib/shot_pix.c`, `lib/shot_int.h` | screenshot library: the panel (live view and OSD layers) to `C:\SHOTnnnn.PPM` in strips, `shot_pix.c` the firmware-free pixel work; doc `docs/shot.md` |
 | `lib/precap_em10ii.c` | pre-capture, E-M10 II only (silent sequential H): injected full press, frames held in the Base sequence's slot wrappers, commit and cancel, slot install and restore, fail-safes; doc `docs/precap.md` |
+| `lib/still_em10ii.c` | still pixel hook, E-M10 II only: four REC hooks route an armed Natural JPEG job through the two-stage develop and run the plugin's callback on its YC before the encode; doc `docs/still.md` |
+| `include/lvfx.h`, `lib/lvfx_em10ii.c` | live-view gate, E-M10 II only, opt-in (`[capabilities.lvfx]` in plugin.toml): the camera state and the image area of the LCD live-view frame (`fenykl_lvfx_gate`); doc `docs/dsp.md` 7.3 |
 | `lib/devmon_em10ii.c`, `lib/devmon_cpu1_em10ii.c`, `lib/devmon_proto.c`, `lib/devmon_int.h` | dev monitor, opt-in (`[capabilities.devmon]` in plugin.toml): CPU0 monitor and test program tasks, the CPU1 server, the protocol helpers; doc `docs/devmon.md` |
+| `lib/pmode_em10ii.c`, `lib/pmode_rule_em10ii.c`, `lib/pmode_int.h` | Picture Mode entries, E-M10 II only, opt-in (`[capabilities.pmode]` in plugin.toml): plugin Picture Modes declared by modules (`FENYKL_PMODE`, linker section `.fenykl_pmode`), installed by the library's task, in the stock Picture Mode list (tag rows, setter, mode rule and value check, SCP cells, live-view and Live Control icons), each with its own API value, icon, optional tone curve and on_change; doc `docs/pmode.md` |
+| `include/dsp.h`, `lib/dsp_em10ii.c`, `lib/dsp_cpu1_em10ii.c`, `lib/dsp_lz.c`, `lib/dsp_int.h` | own DSP programs, opt-in (`[capabilities.dsp]` in plugin.toml): images, the packed-body decoder (`dsp_lz.c`), admission, posts and the done callback on CPU0, the live-view stage's hold of the image; the cmd 0xF setup wrapper, the cmd 0xE wrapper of the live-view stage and their arm on CPU1; doc `docs/dsp.md` |
+| `include/lvc1.h`, `lib/lvc1_em10ii.c` | the live-view DSP stage, E-M10 II only, with the `dsp` capability: the install (the cmd 0xE wrapper, the two leaves, the two CPU2 call words), the early-flip flag leaf (inline), arm and disarm, the settle, lost runs, the route and the stats; doc `docs/dsp.md` 7 |
+| `lib/lvc1/leaf.S`, `lib/lvc1/leaf.ld` | the stage's gate leaf (CPU2, in the boot1 padding at 0x6005C000), its source and link script; the bytes are pinned in `lvc1_em10ii.c` and checked against it by `tests/test_lvc1.py` |
 | `tp/` | test programs of the dev monitor: `tp_crt.c` (header), `tp.ld` (slot link), `examples/`, `sampler/` (the memory sampler of `fenykl dev sample`); API `include/tp.h` |
 | `lib/ui.c`, `lib/ui_int.h` | settings tab library, option core: the list of the cfg options and its limits, the values and cfg calls, install start, stock word check, "not saved" state; doc `docs/ui.md` |
 | `lib/ui_em10ii.c` | its E-M10 II tab: Custom tab "L. Fenykl" on the borrowed tab id 0x8F1, native rows, the stock option picker patched per row, the tab's own icon |
