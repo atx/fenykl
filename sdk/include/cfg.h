@@ -42,7 +42,7 @@ struct fenykl_cfg_opt {
 #define FENYKL_CFG_LABEL_MAX 15u
 #define FENYKL_CFG_OPTS_MAX 128u
 #define FENYKL_CFG_BUF 4096u		/* file text, the largest file read or written */
-#define FENYKL_CFG_RAW 1024u		/* lines carried verbatim (unknown names, invalid values) */
+#define FENYKL_CFG_RAW 2048u		/* lines carried verbatim (unknown names, invalid values) */
 #define FENYKL_CFG_SAVE_MS 2000u	/* the saver writes this long after the last change */
 
 #define FENYKL_CFG_SLOT0 "C:\\FENYKL.CF0"

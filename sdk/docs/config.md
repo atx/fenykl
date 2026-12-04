@@ -49,7 +49,7 @@ from the default, and in the saver task when the load was delayed by the gate. C
 (near <= far) are the module's job: `on_change` may call `fenykl_cfg_set`.
 
 All mutable state is one `struct fcfg_state`: dirty counters, slot and seq of the current file, a
-`touched` byte per option, the carried lines (`FENYKL_CFG_RAW`, 1 KiB) and the text buffer
+`touched` byte per option, the carried lines (`FENYKL_CFG_RAW`, 2 KiB) and the text buffer
 (`FENYKL_CFG_BUF`, 4 KiB). At most `FENYKL_CFG_OPTS_MAX` (128) options; names <= 23 printable
 ASCII characters without `=`, labels <= 15; duplicates, ranges, defaults and enum names are checked
 at init (`EDECL`, logged; nothing is loaded or saved then).
@@ -81,7 +81,12 @@ crc=8A7B3C1D
   save until its option is set with `fenykl_cfg_set`. A name repeated in one file: the last
   line wins (logged W). Lines without `=` or with an empty name are dropped (logged W). Carried
   lines that do not fit `FENYKL_CFG_RAW`: logged E, saving is refused for that boot (nothing is
-  dropped silently).
+  dropped silently). 2 KiB holds every line of `projects/main` with the dev monitor and the
+  per-look Picture Mode sub-settings (41 options, at most 862 B with the longest value of each)
+  plus about 300 B of lines left by earlier dev builds, with about 0.9 KiB to spare. Full carried
+  lines leave half of the 4 KiB file to the build's own options (checked at compile time). Builds
+  from before the raise carry only 1 KiB and refuse to save a file whose lines they do not know
+  exceed it.
 - **Save** (saver task `FENYKL_CFG_SAVE_MS` = 2 s after the last change, or `fenykl_cfg_save`):
   format all options (except those with a carried line) plus the carried lines with `seq + 1` into
   the buffer, `rpc_fremove` the *other* slot, `rpc_fopen(.., "w")`, one `rpc_fwrite`,
@@ -104,7 +109,7 @@ crc=8A7B3C1D
   read fails, is neither applied nor deleted (logged E). Hand-editing CF0/CF1 is not supported
   (the CRC rejects it).
 
-Cost (a minimal demo build): `cfg.c` 5.6 KiB code, 5.3 KiB `.bss` (4 KiB text buffer, 1 KiB carried lines,
+Cost (a minimal demo build): `cfg.c` 5.6 KiB code, 6.3 KiB `.bss` (4 KiB text buffer, 2 KiB carried lines,
 128 B `touched`), 44 B `.fenykl_cfg` per option plus its strings, the saver's 4 KiB stack from
 `fw_malloc`. The load is at most three file reads and their CRC passes, once per boot.
 
@@ -119,7 +124,7 @@ Cost (a minimal demo build): `cfg.c` 5.6 KiB code, 5.3 KiB `.bss` (4 KiB text bu
 - **Two slots with seq + CRC:** there is no rename in the firmware API and `"w"` does not truncate,
   so one file cannot be replaced atomically; the reader decides which file is current.
 - **Carry unknown and invalid lines**: dev builds with different module sets
-  must not lose configuration. Costs a 1 KiB buffer and one lookup per line on save.
+  must not lose configuration. Costs a 2 KiB buffer and one lookup per line on save.
 - **One-shot import** `FENYKL.CFG` for PC edits instead of a PC tool.
 - **Debounced save in an own task**: plugins without a main loop still save; a
   user stepping through values does not cause a card write per step. It is not the log flusher:
