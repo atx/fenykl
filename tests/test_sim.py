@@ -41,9 +41,9 @@ firmware functions placed at their real firmware addresses. Every C test program
 - shot_em10ii run: the E-M10 II screenshot (sdk/lib/shot.c) on a fake LCD display against mocks
   of the image pool and the file server: the body's lend of PRIM block 0 (another block given
   back, a refused alloc), the start rules (a PRIM frame in flight, prop 0xE951, a pool over block
-  0, movie, playback), a whole shot with the raw pieces while a still takes block 1, and aborts
-  during the PPM (block 0 back first, the partial PPM removed) and during the raw pieces (the PPM
-  kept).
+  0, movie, playback), a whole shot with the raw pieces while a still takes block 1 (the PPM from
+  the strip after the snapshot, its pixels the fake live view's), and aborts during the PPM (block
+  0 back first, the partial PPM removed) and during the raw pieces (the PPM kept).
 - ui_em10ii: the E-M10 II settings tab (sdk/lib/ui.c, ui_em10ii.c) on the stock image's bytes of
   every table it checks or rewires: the option limits, the waits and stock refusals, the install
   with a consistency check at every flush, the rows, labels and styles, the pickers through the

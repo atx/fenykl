@@ -184,7 +184,7 @@ static uint32_t t_layout(void)
 		return 16;
 	fenykl_shot_layout(&evf, &lay);
 	if (lay.lv_row != 2048 || lay.osd[0] != 1572864 || lay.osd_row[2] != 640 ||
-	    lay.snap != 2494464 || lay.bytes > T_PRIM_BLOCK)
+	    lay.snap != 2494464 || lay.bytes != lay.snap + lay.strip || lay.bytes > T_PRIM_BLOCK)
 		return 16;
 	return lay.strip == 3 * T_EVF_W * FENYKL_SHOT_STRIP_ROWS && FENYKL_SHOT_STRIP_ROWS == 16 ?
 	       0 : 16;

@@ -49,10 +49,11 @@ pixels.
   palettes, alpha and layout against the PPM off the camera. A raw file that fails is logged and
   counted (`raw failed`); the PPM still counts as written.
 - **The end:** the snapshot's sum is checked (`snapshot overwritten during the write` on a
-  mismatch), then the buffer is given back and the time it was lent is logged. A shot that ends
-  before the PPM's last row is written and closed (refused, aborted or failed) gives the buffer
-  back, closes the file and removes the PPM unless the card gate is closed; raw pieces already
-  written stay.
+  mismatch), then the buffer is given back and the time it was lent is logged. The sum covers
+  the snapshot only, not the strip after it: an overwrite only past the snapshot goes unnoticed,
+  one reaching the block start is still caught. A shot that ends before the PPM's last row is
+  written and closed (refused, aborted or failed) gives the buffer back, closes the file and
+  removes the PPM unless the card gate is closed; raw pieces already written stay.
 - **Numbering:** the first shot of a boot finds the end of the run of files from `SHOT0000.PPM`
   (doubling, then bisection); each shot then takes the next free number, up to `SHOT9999.PPM`.
 
@@ -118,7 +119,7 @@ menu (the live view keeps running behind it); presses while busy are ignored and
 | `card not available: no screenshot`, `SHOT9999.PPM reached: no screenshot`, `output not supported: no screenshot`, `<rule>: no screenshot`, `no buffer of N bytes (N free): no screenshot` (WARN) | refused; rules: `movie mode`, `playback`, `stills go to the lent memory`, `a pool over the lent memory in use`, `display not ready`, `a picture in the lent pool` |
 | `SHOTnnnn aborted: <rule>` (WARN) | aborted; also `output changed`, `lent too long` (after `lent for N ms: strip N of N, raw piece N`) |
 | `SHOTnnnn.PPM partial: removed`, `SHOTnnnn.PPM partial, remove: N` (WARN) | a PPM not written to its end (refused, aborted, failed) removed, or the remove failed; kept when the card gate is closed (`SHOTnnnn.PPM partial, card not available: kept`, WARN) |
-| `snapshot overwritten during the write: X, was X` (WARN) | the lent buffer changed while lent |
+| `snapshot overwritten during the write: X, was X` (WARN) | the snapshot in the lent buffer changed while lent |
 | `lv torn: N flips in a N us copy`, `osd torn: the GUI flipped during every copy`, `frames torn: flipped during every copy`, `osd flip not committed in N ms` (WARN) | saved anyway |
 | `frames X not a DRAM buffer: not drawn`, `frames WxH -> WxH: not drawn` (WARN) | no face/AF frames in the file |
 | `live view X not a DRAM buffer: OSD only` (WARN) | no live view in the file |
@@ -139,5 +140,6 @@ menu (the live view keeps running behind it); presses while busy are ignored and
   (another block given back, an alloc error, an oversized request), the start refusals (a PRIM
   frame in flight, prop 0xE951 set or unregistered, a pool over block 0 busy, movie, playback; the
   empty PPM removed), a whole shot with the raw pieces while the imgwork reserve is in use and a
-  still takes block 1 with the shutter button down, an abort during the PPM (block 0 back first,
-  the partial PPM removed) and one during the raw pieces (the PPM kept).
+  still takes block 1 with the shutter button down (the PPM written from the strip after the
+  snapshot, its pixels the fake live view's), an abort during the PPM (block 0 back first, the
+  partial PPM removed) and one during the raw pieces (the PPM kept).

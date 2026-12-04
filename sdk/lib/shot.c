@@ -3,9 +3,9 @@
  * live view buffer the display shows, the firmware's face/AF frames on img3 and the three GUI OSD
  * layers with their palettes, copied into firmware memory lent for the save (fenykl_shot_buf_alloc).
  * Each later fenykl_shot_step composes a strip of rows (shot_pix.c) after the snapshot in the lent
- * memory and writes it to
- * C:\SHOTnnnn.PPM, then, with fenykl_shot_raw, the raw snapshot pieces, so the plugin task keeps
- * ticking during the write. The lent memory is given back first on every way out.
+ * memory and writes it to C:\SHOTnnnn.PPM, then, with fenykl_shot_raw, the raw snapshot pieces, so
+ * the plugin task keeps ticking during the write. The lent memory is given back first on every way
+ * out.
  */
 #include <shot.h>
 #include "shot_int.h"
