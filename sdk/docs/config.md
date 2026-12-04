@@ -81,12 +81,12 @@ crc=8A7B3C1D
   save until its option is set with `fenykl_cfg_set`. A name repeated in one file: the last
   line wins (logged W). Lines without `=` or with an empty name are dropped (logged W). Carried
   lines that do not fit `FENYKL_CFG_RAW`: logged E, saving is refused for that boot (nothing is
-  dropped silently). 2 KiB holds every line of `projects/main` with the dev monitor and the
-  per-look Picture Mode sub-settings (41 options, at most 862 B with the longest value of each)
-  plus about 300 B of lines left by earlier dev builds, with about 0.9 KiB to spare. Full carried
-  lines leave half of the 4 KiB file to the build's own options (checked at compile time). Builds
-  from before the raise carry only 1 KiB and refuse to save a file whose lines they do not know
-  exceed it.
+  dropped silently). The limit must hold every line on the card that the loading build does not
+  know: at worst all option lines of another build plus lines left by earlier dev builds. 2 KiB is
+  about twice the lines of a large plugin (40 options with their longest values stay under 1 KiB).
+  Full carried lines leave half of the 4 KiB file to the build's own options (checked at compile
+  time). Builds from before the 2 KiB limit carry only 1 KiB and refuse to save a file whose lines
+  they do not know exceed it.
 - **Save** (saver task `FENYKL_CFG_SAVE_MS` = 2 s after the last change, or `fenykl_cfg_save`):
   format all options (except those with a carried line) plus the carried lines with `seq + 1` into
   the buffer, `rpc_fremove` the *other* slot, `rpc_fopen(.., "w")`, one `rpc_fwrite`,
