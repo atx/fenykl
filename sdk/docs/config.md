@@ -86,9 +86,9 @@ crc=8A7B3C1D
   takes at most 28 B for a bool, 36 B for an int and 48 B for an enum (23-byte names and enum
   value names); typical lines take about 20 B (the 12 options of the main build with the dev
   monitor take at most 232 B). 2 KiB holds about 100 typical lines, or 42 of the longest. Full
-  carried lines leave 2006 B to the build's own options: 4095 B, the largest file, less the
-  longest header (28 B) and the CRC line (13 B) (`FENYKL_CFG_RAW` at most half of
-  `FENYKL_CFG_BUF`, checked at compile time). Builds from before the 2 KiB limit carry only 1 KiB
+  carried lines leave 2006 B to the build's own options: 4095 B, the largest file, less 2048 B of
+  carried lines, the longest header (28 B) and the CRC line (13 B) (`FENYKL_CFG_RAW` at most half
+  of `FENYKL_CFG_BUF`, checked at compile time). Builds from before the 2 KiB limit carry only 1 KiB
   and refuse to save a file whose lines they do not know exceed it.
 - **Save** (saver task `FENYKL_CFG_SAVE_MS` = 2 s after the last change, or `fenykl_cfg_save`):
   format all options (except those with a carried line) plus the carried lines with `seq + 1` into
