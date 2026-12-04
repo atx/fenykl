@@ -82,11 +82,14 @@ crc=8A7B3C1D
   line wins (logged W). Lines without `=` or with an empty name are dropped (logged W). Carried
   lines that do not fit `FENYKL_CFG_RAW`: logged E, saving is refused for that boot (nothing is
   dropped silently). The limit must hold every line on the card that the loading build does not
-  know: at worst all option lines of another build plus lines left by earlier dev builds. 2 KiB is
-  about twice the lines of a large plugin (40 options with their longest values stay under 1 KiB).
-  Full carried lines leave half of the 4 KiB file to the build's own options (checked at compile
-  time). Builds from before the 2 KiB limit carry only 1 KiB and refuse to save a file whose lines
-  they do not know exceed it.
+  know: at worst all option lines of another build plus lines left by earlier dev builds. A line
+  takes at most 28 B for a bool, 36 B for an int and 48 B for an enum (23-byte names and enum
+  value names); typical lines take about 20 B (the 12 options of the main build with the dev
+  monitor take at most 232 B). 2 KiB holds about 100 typical lines, or 42 of the longest. Full
+  carried lines leave 2006 B to the build's own options: 4095 B, the largest file, less the
+  longest header (28 B) and the CRC line (13 B) (`FENYKL_CFG_RAW` at most half of
+  `FENYKL_CFG_BUF`, checked at compile time). Builds from before the 2 KiB limit carry only 1 KiB
+  and refuse to save a file whose lines they do not know exceed it.
 - **Save** (saver task `FENYKL_CFG_SAVE_MS` = 2 s after the last change, or `fenykl_cfg_save`):
   format all options (except those with a carried line) plus the carried lines with `seq + 1` into
   the buffer, `rpc_fremove` the *other* slot, `rpc_fopen(.., "w")`, one `rpc_fwrite`,
