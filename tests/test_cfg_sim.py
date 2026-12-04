@@ -2,9 +2,10 @@
 by CRC and seq (torn and short files fall back to the older slot, seq wraps), the line parser
 (good, invalid, out-of-range, duplicate, unknown and malformed lines, enum names), lines carried
 verbatim through saves, the one-shot import through the same parser, the remove-before-write rule,
-carried lines of exactly FENYKL_CFG_RAW bytes and one byte more, the card gate and a failed read.
-test_cfg.c checks return codes and counters (exit status); this file crafts the input files (CRC
-from zlib) and checks the files the library wrote."""
+carried lines of exactly FENYKL_CFG_RAW bytes and one byte more (from the import, and from a slot
+next to a valid older one), options that do not fit the file, the card gate and a failed read.
+test_cfg.c checks return codes, counters and that no slot is touched by a refused save (exit
+status); this file crafts the input files (CRC from zlib) and checks the files the library wrote."""
 
 import re
 import zlib
@@ -50,11 +51,31 @@ MEMORY = [
     region("0x6eb00000,0x10000"),
 ]
 SLOTS = ("C:\\FENYKL.CF0", "C:\\FENYKL.CF1", "C:\\FENYKL.CFG")
+RAW = int(
+    re.search(
+        r"#define FENYKL_CFG_RAW (\d+)u", (sdk.SDK / "include" / "cfg.h").read_text()
+    )[1]
+)
+CARRY_LINE = 64
+# Options of the sim_full run: 23-byte names, 26-byte lines at 0, 36 at the minimum; 120 of
+# them fit the 4 KiB file at 0 and overflow it at the minimum.
+FULL_OPTIONS = 120
 
 
 def slot_file(seq: int, lines: list[str], version: int = 1) -> bytes:
     text = f"fenykl-cfg {version} seq={seq}\n" + "".join(f"{line}\n" for line in lines)
     return text.encode() + f"crc={zlib.crc32(text.encode()):08X}\n".encode()
+
+
+def unknown_lines(total: int) -> list[str]:
+    """Unknown lines of `total` bytes with their '\n': CARRY_LINE bytes each, the last one longer by
+    the rest."""
+    n = total // CARRY_LINE
+    return [
+        f"x.c{i:03}="
+        + "v" * (CARRY_LINE - 8 + (total % CARRY_LINE if i == n - 1 else 0))
+        for i in range(n)
+    ]
 
 
 PARSER = [
@@ -75,11 +96,23 @@ CRAFTED = {
     "wrap1": slot_file(0, ["t.int=25"]),
     "import": b"t.enum=a\r\nfuture.opt=9\r\nnew.thing=1\r\n\r\nt.int=abc\r\n",
     "readfail": b"t.int=50\r\nread.fail=1\r\n",
+    "older0": slot_file(1, ["t.int=30"]),
+    "over1": slot_file(2, unknown_lines(RAW + 1)),
 }
 
 
-def crafted_c(path: Path) -> Path:
-    out = []
+def crafted_c(path: Path, full_options: int = 0) -> Path:
+    """The crafted files; `full_options` > 0 sets sim_full and declares that many options."""
+    out = [
+        "#include <fenykl.h>",
+        '#include "cfg.h"',
+        f"const unsigned int sim_full = {int(full_options > 0)};",
+    ]
+    out += [
+        f'FENYKL_CFG_INT(sim_f{i:03}, "f.long.option.name.n{i:03}", NULL, NULL, 0, '
+        "-2147483647, 0, 1);"
+        for i in range(full_options)
+    ]
     for name, data in CRAFTED.items():
         body = ", ".join(str(b) for b in data)
         out.append(f"const char sim_{name}[] = {{ {body} }};")
@@ -88,16 +121,13 @@ def crafted_c(path: Path) -> Path:
     return path
 
 
-@pytest.fixture(scope="module")
-def dumps(tmp_path_factory) -> dict[str, dict[str, str | None]]:
-    """The files after each scenario: {scenario: {path: text or None}}."""
-    tmp = tmp_path_factory.mktemp("cfgsim")
-    result = run_in_simulator(
+def simulate(tmp: Path, full_options: int = 0):
+    return run_in_simulator(
         tmp,
         "cfgsim",
         [
             CFG / "test_cfg.c",
-            crafted_c(tmp / "crafted.c"),
+            crafted_c(tmp / "crafted.c", full_options),
             CFG / "fw.S",
             SIM / "devmon" / "sim_write.S",
             SIM / "hooks_em10ii" / "sim_start.S",
@@ -106,6 +136,12 @@ def dumps(tmp_path_factory) -> dict[str, dict[str, str | None]]:
         mocked=MOCKED,
         timeout=120,
     )
+
+
+@pytest.fixture(scope="module")
+def dumps(tmp_path_factory) -> dict[str, dict[str, str | None]]:
+    """The files after each scenario: {scenario: {path: text or None}}."""
+    result = simulate(tmp_path_factory.mktemp("cfgsim"))
     assert_exit(result, 0, "tests/sim/cfg/test_cfg.c")
     out = result.stdout.decode("latin-1").removesuffix("\n")
     scenarios = {}
@@ -211,14 +247,14 @@ def test_a_failed_import_read_keeps_the_file_and_applies_nothing(dumps):
 
 def test_carried_lines_filling_the_limit_are_written_back(dumps):
     """Exactly FENYKL_CFG_RAW bytes of unknown lines, carried through two saves."""
-    raw = int(
-        re.search(
-            r"#define FENYKL_CFG_RAW (\d+)u",
-            (sdk.SDK / "include" / "cfg.h").read_text(),
-        )[1]
-    )
     seq, lines = body(dumps["carry-full"][SLOTS[1]])
     assert seq == 2
     assert lines[:4] == ["t.bool=off", "t.int=20", "t.enum=bb", "t.big=1000"]
     assert all(line.startswith("x.c") for line in lines[4:])
-    assert sum(len(line) + 1 for line in lines[4:]) == raw
+    assert sum(len(line) + 1 for line in lines[4:]) == RAW
+
+
+def test_options_that_do_not_fit_are_refused_not_truncated(tmp_path):
+    """FULL_OPTIONS options at their minimum overflow the file: ENOSPC, both slots kept byte for
+    byte (test_cfg.c, sim_check_nospace)."""
+    assert_exit(simulate(tmp_path, FULL_OPTIONS), 0, "tests/sim/cfg/test_cfg.c")
