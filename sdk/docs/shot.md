@@ -19,8 +19,8 @@ pixels.
 | file | 720 x 480, 1 036 815 bytes | 1024 x 768, 2 359 312 bytes |
 | OSD | 720 x 480 at 1:1; 8 bpp | 640 x 480 scaled 1.6x (nearest pixel); 8 bpp; at the EVF's global alpha 0xCC |
 | palettes | {R, G, B, alpha 0..32} | as LCD |
-| lent buffer | PRIM block 0 (25 776 128 bytes), 1 728 000 used | 2 494 464 used |
-| strip | 16 rows in `.bss` (49 152 bytes) | as LCD |
+| lent buffer | PRIM block 0 (25 776 128 bytes), 1 762 560 used | 2 543 616 used |
+| strip | 16 rows after the snapshot (34 560 bytes) | 16 rows (49 152 bytes) |
 
 - **Snapshot** (`fenykl_shot_start`): opens the PPM, flushes the log, reads the output and the
   rules (3), borrows the buffer (`fenykl_shot_buf_alloc`, refused, never waited for, when none is
@@ -38,8 +38,9 @@ pixels.
 - **Face/AF frames:** img3 is not read (`fenykl_frames_shown` is 0: img3's source format is unknown),
   so the file has none.
 - **Write** (`fenykl_shot_step`): each call checks the rules (3), composes one strip (live view YUYV
-  to RGB, the OSD layers scaled to the canvas and blended bottom to top with their palette alpha)
-  and writes it: 30 (LCD) or 48 (EVF) calls.
+  to RGB, the OSD layers scaled to the canvas and blended bottom to top with their palette alpha,
+  one row at a time in `.bss`, each copied to the strip in the lent buffer through the uncached
+  alias) and writes it: 30 (LCD) or 48 (EVF) calls.
 - **Raw dump** (`fenykl_shot_raw(first)`: the first `first` snapshots of a boot, 0 by default;
   main sets 2): after the PPM, the snapshot itself, in 64 KiB chunks per call: `SHOTnnnn.LV` (the live view as copied,
   YUYV, `2 * w` bytes per row), `.L0`, `.L1`, `.L2` (each layer's copied rows, `w * bpp / 8` bytes
@@ -101,7 +102,8 @@ menu (the live view keeps running behind it); presses while busy are ignored and
   aborted. The log is flushed right before the buffer is lent.
 - **Card:** the files go through the firmware's file server like the log; nothing is written while
   `fenykl_card_io_allowed()` is false (a shot in progress then fails with `card gone while
-  writing`). A `.bss` strip is written back from the D-cache before each write.
+  writing`). The files are written from the uncached alias of the lent buffer (the `.PAL` piece
+  from `.bss`, written back from the D-cache first).
 - **CPU0:** the copies and the strips run in the caller's task. A plugin with time-critical work
   runs the shot in a task of lower priority.
 

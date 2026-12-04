@@ -43,7 +43,7 @@ struct fenykl_shot_frame {
 	uint16_t w, h;		/* the canvas, w <= FENYKL_DISP_W_MAX */
 };
 
-/* Offsets in the lent buffer: the snapshot (summed), then on FENYKL_SHOT_STRIP_LENT the strip. */
+/* Offsets in the lent buffer: the snapshot (summed), then the strip. */
 struct fenykl_shot_layout {
 	uint32_t lv, lv_row;	/* live view: h rows of lv_row bytes */
 	uint32_t osd[FENYKL_SHOT_LAYERS], osd_row[FENYKL_SHOT_LAYERS];	/* osd_h rows each */

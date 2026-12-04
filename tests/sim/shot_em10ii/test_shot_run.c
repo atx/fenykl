@@ -10,7 +10,7 @@
  *       flight, prop 0xE951 set or unregistered, a pool over block 0 busy, movie or playback
  *   4   a whole shot with the raw pieces, the imgwork reserve in use, a still frame and the shutter
  *       button during the write: not every byte written, files left open, block 0 not given back
- *       once after the last file
+ *       once after the last file, a PPM write not from the strip after the snapshot in block 0
  *   8   a pool over block 0 or prop 0xE951 going busy during the PPM: the shot not aborted, block 0
  *       not given back before the close, the partial PPM not removed; the card gate closing: the
  *       partial PPM removed with the gate closed
@@ -35,6 +35,8 @@
 #define T_STRIPS 30u		/* 480 rows in 16-row strips */
 #define T_PPM (15u + 720u * 480u * 3u)
 #define T_RAW (720u * 2u * 480u + 3u * 720u * 480u + 0x500u)
+#define T_STRIP (T_PRIM_BLOCK(0) + 720u * 2u * 480u + 3u * 720u * 480u)	/* after the snapshot */
+#define T_STRIP_LEN (720u * 3u * 16u)
 
 uint32_t sim_exit_code = 99;
 uint32_t mreg[4];
@@ -46,6 +48,7 @@ struct t_state {
 	uint32_t freed_id;
 	unsigned int opens, closes, removes;
 	uint32_t written;
+	unsigned int ppm_outside;	/* writes of the first file not from the strip */
 	char seq[16];		/* F free, C close, R remove */
 	unsigned int nseq;
 };
@@ -94,6 +97,10 @@ uint32_t c_rpc_fclose(void)
 
 uint32_t c_rpc_fwrite(void)
 {
+	uint32_t end = mreg[0] + mreg[2] * mreg[3];
+
+	if (!t.closes && (mreg[0] < T_STRIP || end > T_STRIP + T_STRIP_LEN))
+		t.ppm_outside++;
 	t.written += mreg[2] * mreg[3];
 	return mreg[3];
 }
@@ -279,7 +286,8 @@ static uint32_t t_whole(void)
 	fenykl_wr8(FW_TRG_HALF, 1);
 	if (t_steps(T_STEPS) >= T_STEPS)
 		return 4;
-	if (t.written != T_PPM + T_RAW || t.opens != 6 || t.closes != 6 || t.removes)
+	if (t.written != T_PPM + T_RAW || t.opens != 6 || t.closes != 6 || t.removes ||
+	    t.ppm_outside)
 		return 4;
 	return t.frees == 1 && t.freed_id == 1 && t.seq[t.nseq - 1] == 'F' &&
 	       T_PRIM_USED == 0xE02 ? 0 : 4;

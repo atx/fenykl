@@ -118,10 +118,9 @@ static inline bool fenykl_cnt_drv_dbg(void);
  * {Y, Cb, Cr, alpha}, 0: {R, G, B, alpha}), FENYKL_OSD_ALPHA_MAX (the opaque palette alpha),
  * FENYKL_OSD_SHADOW_LAGS (1: after the GUI's flip the display keeps showing the old buffer until
  * its commit), FENYKL_OSD_STACK (layers bottom to top), FENYKL_FRAMES_PITCH, FENYKL_FRAMES_H and
- * FENYKL_FRAMES_PAL (the face/AF frame layer); for the screenshot FENYKL_SHOT_STRIP_ROWS and
- * FENYKL_SHOT_STRIP_LENT (rows per written strip; 1 = the strip is at the end of the lent buffer,
- * 0 = in .bss) and FENYKL_SHOT_REGS (struct fenykl_shot_reg initializers: the registers each
- * attempt logs at DEBUG and a raw dump records).
+ * FENYKL_FRAMES_PAL (the face/AF frame layer); for the screenshot FENYKL_SHOT_STRIP_ROWS (rows
+ * per written strip, at the end of the lent buffer) and FENYKL_SHOT_REGS (struct fenykl_shot_reg
+ * initializers: the registers each attempt logs at DEBUG and a raw dump records).
  */
 
 /* What the panel shows. */

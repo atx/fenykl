@@ -187,7 +187,7 @@ void fenykl_shot_layout(const struct fenykl_disp_geom *g, struct fenykl_shot_lay
 	lay->frames = off;
 	lay->snap = off + FENYKL_FRAMES_PITCH * FENYKL_FRAMES_H;
 	lay->strip = 3u * g->square_w * FENYKL_SHOT_STRIP_ROWS;
-	lay->bytes = lay->snap + (FENYKL_SHOT_STRIP_LENT ? lay->strip : 0);
+	lay->bytes = lay->snap + lay->strip;
 }
 
 const char *fenykl_shot_gate(const struct fenykl_shot_cond *c, const struct fenykl_shot_cond *start)

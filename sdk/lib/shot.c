@@ -2,7 +2,8 @@
  * Screenshot (sdk/docs/shot.md). fenykl_shot_start takes a snapshot of what the panel shows: the
  * live view buffer the display shows, the firmware's face/AF frames on img3 and the three GUI OSD
  * layers with their palettes, copied into firmware memory lent for the save (fenykl_shot_buf_alloc).
- * Each later fenykl_shot_step composes a strip of rows (shot_pix.c) and writes it to
+ * Each later fenykl_shot_step composes a strip of rows (shot_pix.c) after the snapshot in the lent
+ * memory and writes it to
  * C:\SHOTnnnn.PPM, then, with fenykl_shot_raw, the raw snapshot pieces, so the plugin task keeps
  * ticking during the write. The lent memory is given back first on every way out.
  */
@@ -46,7 +47,7 @@ struct shot_state {
 	struct fenykl_disp_geom g;
 	struct fenykl_shot_layout lay;
 	struct fenykl_shot_cond start;	/* at the snapshot */
-	uint8_t *out;			/* the strip */
+	uint8_t *out;			/* the strip, uncached */
 	unsigned int strip, strips;	/* next strip to write, strips in the file */
 	unsigned int piece;		/* next raw piece, SHOT_PIECES = none */
 	uint32_t piece_off;
@@ -60,10 +61,7 @@ struct shot_state {
 	uint8_t pal_raw[FENYKL_OSD_PAL_TOTAL * 4];
 	uint8_t pal[FENYKL_OSD_PAL_TOTAL * 4];	/* RGBA */
 	uint8_t frames_pal[FENYKL_FRAMES_PAL * 4];
-	uint8_t canvas[3 * FENYKL_DISP_W_MAX];
-#if !FENYKL_SHOT_STRIP_LENT
-	uint8_t strip_bss[3 * FENYKL_DISP_W_MAX * FENYKL_SHOT_STRIP_ROWS] __attribute__((aligned(64)));
-#endif
+	uint8_t canvas[3 * FENYKL_DISP_W_MAX];	/* a composed row: the blend reads it back */
 	/* counters for the status */
 	uint32_t snapshots, shots, failed, aborted, raw_failed, overwritten;
 	uint32_t lv_torn, osd_torn, frames_torn, no_lv;
@@ -615,7 +613,7 @@ static void shot_raw_begin(struct shot_state *st)
 		};
 	st->pieces[4] = (struct shot_piece){ "PAL", st->pal_raw, sizeof(st->pal_raw), true };
 	st->pieces[5] = (struct shot_piece){
-		"REG", st->out, shot_reg_text(st), !FENYKL_SHOT_STRIP_LENT
+		"REG", st->out, shot_reg_text(st), false
 	};
 	st->piece = 0;
 	st->piece_off = 0;
@@ -746,16 +744,6 @@ static bool shot_number(struct shot_state *st)
 	return true;
 }
 
-/* The strip: at the end of the lent buffer, or in .bss. */
-static uint8_t *shot_out(struct shot_state *st)
-{
-#if FENYKL_SHOT_STRIP_LENT
-	return FENYKL_UNCACHED(st->buf + st->lay.snap);
-#else
-	return st->strip_bss;
-#endif
-}
-
 /* --- API --- */
 
 /* The PPM is opened before the lend, so that the file open is not part of the hold. */
@@ -781,9 +769,9 @@ bool fenykl_shot_start(void)
 	}
 	if (!shot_snapshot(st) || !shot_still_ok(st))
 		return false;
-	st->out = shot_out(st);
+	st->out = FENYKL_UNCACHED(st->buf + st->lay.snap);
 	n = fenykl_shot_ppm_header((char *)st->out, st->g.square_w, st->g.h);
-	if (!shot_write(st, st->out, n, !FENYKL_SHOT_STRIP_LENT))
+	if (!shot_write(st, st->out, n, false))
 		return shot_fail(st, "write failed");
 	st->strip = 0;
 	st->strips = (st->g.h + FENYKL_SHOT_STRIP_ROWS - 1) / FENYKL_SHOT_STRIP_ROWS;
@@ -795,7 +783,7 @@ bool fenykl_shot_start(void)
 	return shot_still_ok(st);
 }
 
-/* One strip of file rows: composed on the canvas, stretched to square pixels where they differ. */
+/* One strip of file rows: composed on the canvas, then copied or stretched to square pixels. */
 static bool shot_strip(struct shot_state *st)
 {
 	unsigned int y0 = st->strip * FENYKL_SHOT_STRIP_ROWS, rows = st->g.h - y0;
@@ -806,14 +794,13 @@ static bool shot_strip(struct shot_state *st)
 	for (unsigned int r = 0; r < rows; r++) {
 		uint8_t *out = st->out + r * out_row;
 
-		if (st->g.square_w == st->g.w) {
-			fenykl_shot_compose(&st->frame, y0 + r, out);
-			continue;
-		}
 		fenykl_shot_compose(&st->frame, y0 + r, st->canvas);
-		fenykl_shot_stretch(st->canvas, st->g.w, out, st->g.square_w);
+		if (st->g.square_w == st->g.w)
+			shot_bytes(out, st->canvas, out_row);
+		else
+			fenykl_shot_stretch(st->canvas, st->g.w, out, st->g.square_w);
 	}
-	if (!shot_write(st, st->out, out_row * rows, !FENYKL_SHOT_STRIP_LENT))
+	if (!shot_write(st, st->out, out_row * rows, false))
 		return shot_fail(st, "write failed");
 	if (++st->strip < st->strips)
 		return true;
