@@ -26,6 +26,12 @@ static inline uint32_t fbody_prop_obj(unsigned int prop)
 	return fenykl_rd32(fbody_prop_slot(prop));
 }
 
+/* A stock mode change runs: usrset_set skips every usrset write. CPU0 (cached, as usrset_set). */
+static inline bool fbody_usrset_locked(void)
+{
+	return fenykl_rd8(FW_USRSET_LOCK) != 0;
+}
+
 static inline uint16_t fenykl_gui_state(void)
 {
 	return (uint16_t)(fenykl_rd8(FW_GUI_SUPER) << 8 | fenykl_rd8(FW_GUI_STATE));
@@ -294,13 +300,14 @@ static inline bool fenykl_cnt_drv_dbg(void)
 }
 #endif
 
-#if FENYKL_HAS_WB_BASE
-#define FENYKL_WB_BASE_N 3u
-#define FENYKL_WB_MAT_N 9u
 /* u8 WB kind: 0 auto, 1 preset, 2 one-touch, 3 custom Kelvin, 4 Underwater (inferred from the
    kind map of 0x604F0F5A and the paired 0/4 branches at 0x60217F0F, 0x6051CC3B) */
 #define FBODY_PROP_WB 0x8121u
 
+#if FENYKL_HAS_WB_BASE
+#define FENYKL_WB_BASE_N 3u
+#define FENYKL_WB_MAT_N 9u
+#define FENYKL_WB_LIGHT_N 52u
 /*
  * 0xAA6A: base of the preset and one-touch light matrices (wb_get_matrix 0x602117D7 at 0x60211815);
  * 0xAA4A: of the other family (0x6021184F) and the sRGB take matrix table (0x60510C29..); 0xAA5A:
@@ -339,10 +346,164 @@ static inline int fenykl_wb_mode(void)
 	return fenykl_dram_ptr(p, 1) ? (int)fenykl_rd8(p) : -1;
 }
 
+static inline uint32_t fenykl_wb_light(unsigned int n)
+{
+	return fbody_prop_obj(fenykl_rd16(FW_WB_LIGHT_IDS + 2u * n));
+}
+
+/* Families of 13: 0 and 1 on base 0, 2 on base 1, 3 on base 2. */
+static inline unsigned int fenykl_wb_light_base(unsigned int n)
+{
+	return n < 26u ? 0u : n / 13u - 1u;
+}
+
 static inline void fenykl_wb_lv_matrix(int16_t *m)
 {
 	for (unsigned int i = 0; i < FENYKL_WB_MAT_N; i++)
 		m[i] = (int16_t)fenykl_rd16(FW_WB_LV_CMX + 2u * i);
+}
+#endif
+
+#if FENYKL_HAS_LOOK_TABLES
+#define FENYKL_LOOK_TONES 7u
+#define FENYKL_LOOK_SHARP_N 11u
+#define FENYKL_LOOK_GAINS_N 11u
+#define FENYKL_LOOK_SX_N 6u
+#define FENYKL_LOOK_SX_KEY 2u
+#define FENYKL_LOOK_SX_TAIL FW_LOOK_SX_TAIL
+#define FENYKL_LOOK_WB_PROPS 2u
+#define FENYKL_LOOK_WB_N 20u
+#define FENYKL_LOOK_WB_ELS 3u
+#define FENYKL_LOOK_WB_CACHE_N 40u
+#define FBODY_PROP_BRACKET 0xD191u	/* u8: picture-mode / ART bracketing, 0 = off */
+#define FBODY_PROP_WB_CACHE 0xDB1u	/* u8 [0]: the setting layer uses look_wb_cache, 0 = not */
+#define FBODY_LOOK_SX_FN 0x604B7D86u	/* Natural's six-axis fn */
+#define FBODY_LOOK_SX_TAIL_W 0x44FAECF1u
+
+static inline uint32_t fenykl_look_tone(unsigned int s)
+{
+	static const uint32_t a[FENYKL_LOOK_TONES] = {
+		FW_LOOK_TONE_CM2, FW_LOOK_TONE_CM1, FW_LOOK_TONE_C0, FW_LOOK_TONE_CP1,
+		FW_LOOK_TONE_CP2, FW_LOOK_TONE_HK, FW_LOOK_TONE_LK,
+	};
+
+	return a[s];
+}
+
+static inline uint32_t fenykl_look_tone_fnv(unsigned int s)
+{
+	static const uint32_t h[FENYKL_LOOK_TONES] = {
+		0x892FD100u, 0x18D8D9B6u, 0x29555169u, 0x9C55B03Cu, 0xABAF8550u, 0xD49FF914u,
+		0x4BB8C4F3u,
+	};
+
+	return h[s];
+}
+
+static inline uint32_t fenykl_look_sharp(void)
+{
+	return FW_LOOK_SHARP;
+}
+
+static inline uint16_t fenykl_look_sharp_stock(unsigned int i)
+{
+	static const uint16_t v[FENYKL_LOOK_SHARP_N] = {
+		64, 96, 128, 160, 208, 256, 256, 256, 256, 256, 256,
+	};
+
+	return v[i];
+}
+
+static inline uint32_t fenykl_look_gains(void)
+{
+	return FW_LOOK_GAINS;
+}
+
+static inline uint32_t fenykl_look_gains_stock(unsigned int i)
+{
+	return FW_LOOK_GAIN_PAIRS + 4u * i;
+}
+
+static inline uint32_t fenykl_look_sx_entry(void)
+{
+	return FW_LOOK_SX_ENTRY;
+}
+
+static inline uint32_t fenykl_look_sx_stock(void)
+{
+	return FBODY_LOOK_SX_FN;
+}
+
+static inline bool fenykl_look_sx_tail_ok(void)
+{
+	return fenykl_rd32(FW_LOOK_SX_TAIL) == FBODY_LOOK_SX_TAIL_W;
+}
+
+static inline uint32_t fenykl_look_sx_a1(void)
+{
+	return FW_LOOK_SX_A1;
+}
+
+static inline uint32_t fenykl_look_sx_d0(void)
+{
+	return FW_LOOK_SX_D0;
+}
+
+static inline int fenykl_look_bracketing(void)
+{
+	uint32_t p = fbody_prop_obj(FBODY_PROP_BRACKET);
+
+	return fenykl_dram_ptr(p, 1) ? fenykl_rd8(p) != 0 : -1;
+}
+
+/* The WB fine-tune props: 0x84F9 A-B, 0x9679 G-M, s8[20] each; elements 0 (live view, preset,
+   one-touch and underwater takes), 1 (Auto takes) and 0xF (flash light) are the ones read. */
+static inline unsigned int fbody_look_wb_prop(unsigned int p)
+{
+	return p ? 0x9679u : 0x84F9u;
+}
+
+static inline uint32_t fenykl_look_wb_slot(unsigned int p)
+{
+	return fbody_prop_slot(fbody_look_wb_prop(p));
+}
+
+static inline bool fenykl_look_wb_entry_ok(unsigned int p, uint32_t slot)
+{
+	return fenykl_rd32(slot - 4u) == (FENYKL_LOOK_WB_N << 16 | fbody_look_wb_prop(p));
+}
+
+static inline unsigned int fenykl_look_wb_el(unsigned int e)
+{
+	return e < 2u ? e : 0xFu;
+}
+
+/* The cache words of the fine-tune usrsets, word p x 20 + e of element e of prop p (the usrset
+   table 0x603AA9E0 maps each of these to {prop, e}). */
+static inline uint32_t fenykl_look_wb_cache(unsigned int i)
+{
+	static const uint16_t usrset[FENYKL_LOOK_WB_CACHE_N] = {
+		0x27, 0x5B, 0x5C, 0x392, 0x393, 0x394, 0x5D, 0x395, 0x396, 0x397,
+		0x5E, 0x5F, 0x398, 0x60, 0x90, 0xD4, 0xD5, 0x23E, 0x240, 0x152,
+		0x84, 0x85, 0x86, 0x3AB, 0x3AC, 0x3AD, 0x87, 0x3AE, 0x3AF, 0x3B0,
+		0x88, 0x89, 0x3B1, 0x8A, 0x91, 0xD6, 0xD7, 0x23F, 0x241, 0x153,
+	};
+
+	return FW_LOOK_WB_CACHE + 4u * usrset[i];
+}
+
+static inline int fenykl_look_wb_cache_on(void)
+{
+	uint32_t p = fbody_prop_obj(FBODY_PROP_WB_CACHE);
+
+	return fenykl_dram_ptr(p, 1) ? fenykl_rd8(p) != 0 : -1;
+}
+
+static inline int fenykl_look_wb_cwb(void)
+{
+	uint32_t p = fbody_prop_obj(FBODY_PROP_WB);
+
+	return fenykl_dram_ptr(p, 1) ? fenykl_rd8(p) == 3u : -1;
 }
 #endif
 

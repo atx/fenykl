@@ -26,8 +26,8 @@ SECTIONS
 		KEEP(*(.fenykl_pmode))
 		_fenykl_pmodes_end = .;
 	} >payload
-	/* FENYKL_PMODE_MAX (3) entries of 20 bytes (_Static_assert in include/pmode.h) */
-	ASSERT(_fenykl_pmodes_end - _fenykl_pmodes_start <= 3 * 20,
+	/* FENYKL_PMODE_MAX (13) entries of 16 bytes (_Static_assert in include/pmode.h) */
+	ASSERT(_fenykl_pmodes_end - _fenykl_pmodes_start <= 13 * 16,
 	       "more than FENYKL_PMODE_MAX FENYKL_PMODE entries")
 	.data : { *(.data .data.*) . = ALIGN(4); } >payload
 	/* FENYKL_SHARED data (lib/log_rec.c's CPU1 ring): whole 64-byte lines, used only through the

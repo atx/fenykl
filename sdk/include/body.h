@@ -200,8 +200,8 @@ static inline uint32_t fenykl_shot_buf_free(uint32_t handle);
  * Every live-view and still colour matrix is B x M (3 x 3 s16, row major) with M per light source
  * and FENYKL_WB_BASE_N bases B; a base with rows 0 and 2 exchanged swaps R and B in every pass. A
  * base is changed by storing the uncached address of a copy (FENYKL_SHARED) in its registry word,
- * never by writing the stock object. Also from fenykl_body.h: FENYKL_WB_BASE_N and FENYKL_WB_MAT_N
- * (entries of a matrix).
+ * never by writing the stock object. Also from fenykl_body.h: FENYKL_WB_BASE_N, FENYKL_WB_MAT_N
+ * (entries of a matrix) and FENYKL_WB_LIGHT_N.
  */
 
 /* Uncached address of the registry word that holds base i's object address (i < FENYKL_WB_BASE_N),
@@ -211,10 +211,66 @@ static inline uint32_t fenykl_wb_base_slot(unsigned int i);
 static inline uint32_t fenykl_wb_base_head(uint32_t slot);
 /* slot's registry entry is base i's: its other word names the base's property and size. */
 static inline bool fenykl_wb_base_entry_ok(unsigned int i, uint32_t slot);
+/* The registry object of light matrix n (< FENYKL_WB_LIGHT_N, 0 if unregistered) and the base i
+   it multiplies: the per-light product is B x M >> 8, at 0x80 = 1.0. */
+static inline uint32_t fenykl_wb_light(unsigned int n);
+static inline unsigned int fenykl_wb_light_base(unsigned int n);
 /* The WB setting in the target's encoding, for logs; -1 if unreadable. */
 static inline int fenykl_wb_mode(void);
 /* The live-view colour matrix the firmware last computed into m (FENYKL_WB_MAT_N), for logs. */
 static inline void fenykl_wb_lv_matrix(int16_t *m);
+#endif
+
+/* --- look_tables: the tables a look's effects replace (sdk/docs/looks.md); CPU0 --- */
+#if FENYKL_HAS_LOOK_TABLES
+/*
+ * Firmware tables every Picture Mode reads, changed only while a look applies, and their stock
+ * contents. Addresses are cached; write through FENYKL_UNCACHED and flush the D-cache. Also from
+ * fenykl_body.h: FENYKL_LOOK_TONES, FENYKL_LOOK_SHARP_N, FENYKL_LOOK_GAINS_N, FENYKL_LOOK_SX_N,
+ * FENYKL_LOOK_SX_KEY, FENYKL_LOOK_SX_TAIL (a constant expression), FENYKL_LOOK_WB_PROPS,
+ * FENYKL_LOOK_WB_N, FENYKL_LOOK_WB_ELS and FENYKL_LOOK_WB_CACHE_N.
+ */
+
+/* The u16[256] Y tone table s (s < FENYKL_LOOK_TONES) Natural picks: contrast -2..+2, high key,
+   low key. */
+static inline uint32_t fenykl_look_tone(unsigned int s);
+/* FNV-1a of tone table s's 512 bytes in the image. */
+static inline uint32_t fenykl_look_tone_fnv(unsigned int s);
+/* The u16[FENYKL_LOOK_SHARP_N] sharpness gain table and its stock entry i. */
+static inline uint32_t fenykl_look_sharp(void);
+static inline uint16_t fenykl_look_sharp_stock(unsigned int i);
+/* The u32[FENYKL_LOOK_GAINS_N] Cb/Cr gain pair pointers and stock word i, the address of a
+   u16[2] {Cb, Cr} pair. */
+static inline uint32_t fenykl_look_gains(void);
+static inline uint32_t fenykl_look_gains_stock(unsigned int i);
+/* Natural's six-axis entry {FENYKL_LOOK_SX_KEY, fn}, u32 x 2, and its stock fn. The fn is entered
+   by a jump inside the dispatcher's frame; a replacement loads A1 and D0 with the chroma and hue
+   arrays (s16[FENYKL_LOOK_SX_N] by sector) and jumps to FENYKL_LOOK_SX_TAIL, where A0 is free. */
+static inline uint32_t fenykl_look_sx_entry(void);
+static inline uint32_t fenykl_look_sx_stock(void);
+/* The tail holds the image's code. */
+static inline bool fenykl_look_sx_tail_ok(void);
+/* The stock fn's sRGB chroma and hue arrays. */
+static inline uint32_t fenykl_look_sx_a1(void);
+static inline uint32_t fenykl_look_sx_d0(void);
+/* Picture-mode or ART bracketing (it develops other modes from one shot): 1 set, 0 off, -1
+   unreadable. */
+static inline int fenykl_look_bracketing(void);
+/* The WB fine-tune props p < FENYKL_LOOK_WB_PROPS (0 A-B, 1 G-M), s8[FENYKL_LOOK_WB_N] each: the
+   registry word holding p's object and its entry check; element e < FENYKL_LOOK_WB_ELS of those
+   the takes and live view read. */
+static inline uint32_t fenykl_look_wb_slot(unsigned int p);
+static inline bool fenykl_look_wb_entry_ok(unsigned int p, uint32_t slot);
+static inline unsigned int fenykl_look_wb_el(unsigned int e);
+/* Cache word i < FENYKL_LOOK_WB_CACHE_N of the setting layer, that of the usrset on element
+   i % FENYKL_LOOK_WB_N of prop i / FENYKL_LOOK_WB_N (every element of both): 0 until it resolves
+   its fine-tune object through the registry. */
+static inline uint32_t fenykl_look_wb_cache(unsigned int i);
+/* The setting layer reads and writes fine-tune objects through its cache words (set once at boot):
+   1 yes, 0 no (it follows the registry at every access), -1 unreadable. */
+static inline int fenykl_look_wb_cache_on(void);
+/* The WB kind is custom Kelvin (its takes get no fine-tune): 1 yes, 0 no, -1 unreadable. */
+static inline int fenykl_look_wb_cwb(void);
 #endif
 
 #include "fenykl_body.h"

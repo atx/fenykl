@@ -1,6 +1,8 @@
 /*
  * Picture Mode entries on the E-M10 II (sdk/docs/pmode.md): up to FENYKL_PMODE_MAX rows after the
- * 23 stock rows of the Picture Mode list without a code patch, the "tag rows".
+ * 23 stock rows of the Picture Mode list, the "tag rows", declared or added at runtime. The rows
+ * need no code patch; values past the stock enum need one for the Live Control icon only
+ * (pmode_rule_em10ii.c).
  *
  * Picture Mode is setting 0x6F, a composite of props 0x9481 (the mode code) and 0x84B1. Its record
  * maps API values (xlat) to member rows of 16 words; a set writes the chosen row's two members, a
@@ -21,19 +23,17 @@
  * Swapped words (each checked before it is replaced): the mode rule and value check
  * (pmode_rule_em10ii.c), the record's vals and xlat pointers and its size (0x5C0 -> 0x5C0 + 0x40 n
  * bytes), the Picture Mode page's title rows pointer and count (0x17 -> 0x17 + n), the SCP item's
- * tables, the Live Control icon words and the live-view icon callback, then the setter word. The
+ * tables, the Live Control icon words (and, with a value past 0x1B, the icon switch's table pointer
+ * and bound in code) and the live-view icon callback, then the setter word. The
  * lists are extensions of the stock ones, so a reader between a pointer and a count sees the stock
  * 23 entries. They are built with Natural untagged; an untagged entry row (with a tag on
  * Natural's) goes in only after the counts and goes out before them (with 23 rows, a tagged
  * Natural row would read back as the last stock row). The lists live in .shared lines and the
  * firmware gets their uncached alias: the setter's tag writes reach every core at once.
  *
- * A set of an entry runs the per-mode sync's default case (the entries' values are unknown to
- * it): the current contrast, sharpness, saturation, effect and mono filter become 0.
- *
- * Tone: while an entry with a curve is current, gradation is Normal and no picture-mode bracketing
- * runs, its curve replaces the Y tone table Natural uses at contrast 0 (shared with Vivid at 0 and
- * Muted at +1). The setter puts the stock table back itself when another row is chosen.
+ * A set of an entry without `.subs` runs the per-mode sync's default case (the entries' values are
+ * unknown to it): the current contrast, sharpness, saturation, effect and mono filter become 0. A
+ * `.subs` entry syncs as Natural on its own values (pmode_subs_em10ii.c).
  *
  * on_change: the setter (CPU0) delivers its own change before the member write; fpm_sync (the
  * install's end and the tick) delivers every other change of fenykl_pmode_current(), deciding it
@@ -57,16 +57,12 @@
 
 #define FPM_PROP_MODE 0x9481u
 #define FPM_PROP_MEMBER2 0x84B1u
-#define FPM_PROP_GRADATION 0x8EB9u	/* 0 Normal, 1 high key, -1 low key, 2 auto */
-#define FPM_PROP_GRAD_AUTO 0x9961u	/* != 0 forces gradation auto */
-#define FPM_PROP_BRACKET 0xD191u	/* picture-mode / ART bracketing */
 #define FPM_NATURAL_PROPS 0x0200u	/* 0x9481 = 2, 0x84B1 = 0 */
 
 #define FPM_REC_SIZE_STOCK 0x004005C0u	/* u16 bytes 0x5C0, u16 width 0x40 */
 #define FPM_ROW_BYTES 0x40u
 #define FPM_COUNT_SLOT_ID(i) (FW_SETTING_COUNT_SLOTS + 0x4Cu * (i) + 0x44u)
 
-#define FPM_TONE_FNV 0x29555169u	/* FNV-1a of the stock table's 512 bytes */
 #define FPM_ID_HASH_MASK 0x7FFFFFFFu	/* the option holds 31 bits of an id's FNV-1a */
 
 #define FPM_PERIOD_MS 100u
@@ -88,13 +84,14 @@ struct fpm_shared {
 };
 
 struct fpm_state {
-	bool started, open_bad;	/* fenykl_pmode_start ran; a declared entry was refused */
+	const struct fenykl_pmode *added[FENYKL_PMODE_MAX];
+	unsigned int nadded;
+	bool started;		/* fenykl_pmode_start ran (fpm_open): add() refused */
+	bool open_bad;		/* a declared entry was refused */
 	bool done, failed;	/* installed (or nothing to install); refused for the boot */
 	unsigned int stock_tries, wait;
 	unsigned int n;		/* entries installed, 0 before */
 	uint32_t hash[FENYKL_PMODE_MAX];	/* each slot's id hash */
-	bool tone_saved;	/* tone_stock holds the stock table, equal to the image */
-	const uint16_t *tone_in;	/* the curve in the table: tone_stock or an entry's */
 	unsigned int words;	/* words of fpm_words swapped, in install order */
 	uint32_t synced;	/* setter calls when the option was last brought in line */
 	bool drift_seen;	/* last tick: tag on, props not Natural's */
@@ -103,7 +100,6 @@ struct fpm_state {
 	const struct fenykl_pmode *delivered;	/* the entry on_change last reported */
 	bool in_set, delivering;
 	uint32_t changes;
-	uint16_t tone_stock[FENYKL_PMODE_TONE_N];
 };
 
 enum { FPM_W_ROWS, FPM_W_XLAT, FPM_W_VROWS, FPM_W_SIZE, FPM_W_VCOUNT, FPM_NWORDS };
@@ -222,6 +218,62 @@ static bool fpm_stock_pair(uint32_t pair)
 	return false;
 }
 
+/* --- log --- */
+
+static unsigned int fpm_digits(char *out, uint32_t v, unsigned int base, unsigned int width)
+{
+	char d[10];
+	unsigned int k = 0, n = 0;
+
+	do {
+		d[k++] = "0123456789abcdef"[v % base];
+		v /= base;
+	} while ((v || k < width) && k < sizeof(d));
+	while (k)
+		out[n++] = d[--k];
+	return n;
+}
+
+void fpm_log_id(unsigned int level, const char *fmt, const char *id, uint32_t a0, uint32_t a1,
+		uint32_t a2)
+{
+	const uint32_t arg[] = { a0, a1, a2 };
+	char msg[FPM_LOG_LINE];
+	unsigned int n = 0, k = 0;
+
+	if (level > fenykl_pmode_log.level)
+		return;
+	/* 12: room for a sign and the longest number */
+	for (; *fmt && n < sizeof(msg) - 12u; fmt++) {
+		unsigned int width = 0;
+		uint32_t v;
+
+		if (*fmt != '%') {
+			msg[n++] = *fmt;
+			continue;
+		}
+		while (*++fmt >= '0' && *fmt <= '9')
+			width = width * 10u + (unsigned int)(*fmt - '0');
+		if (!*fmt)
+			break;
+		if (*fmt == 's') {
+			const char *s = id ? id : "?";
+
+			for (unsigned int i = 0; s[i] && i < FENYKL_PMODE_ID_MAX &&
+					       n < sizeof(msg) - 12u; i++)
+				msg[n++] = s[i];
+			continue;
+		}
+		v = k < FPM_N(arg) ? arg[k++] : 0;
+		if (*fmt == 'd' && (int32_t)v < 0) {
+			msg[n++] = '-';
+			v = 0u - v;
+		}
+		n += fpm_digits(msg + n, v, *fmt == 'x' ? 16u : 10u, width);
+	}
+	fenykl_log_text(&fenykl_pmode_log, level, msg, n);
+}
+
 /* --- checks --- */
 
 bool fpm_expect_words(const char *what, const struct fpm_expect *e, unsigned int n)
@@ -324,26 +376,6 @@ static bool fpm_check_lists(void)
 	return ok;
 }
 
-static uint32_t fpm_tone_addr(unsigned int i)
-{
-	return (uint32_t)FENYKL_UNCACHED(FW_TONE_Y_STD) + 2u * i;
-}
-
-/* Saves the table read through the uncached alias; true if it is the stock image's. */
-static bool fpm_tone_save(void)
-{
-	uint32_t h;
-
-	for (unsigned int i = 0; i < FENYKL_PMODE_TONE_N; i++)
-		fpm.tone_stock[i] = (uint16_t)fenykl_rd16(fpm_tone_addr(i));
-	h = fpm_fnv((uint32_t)fpm.tone_stock, sizeof(fpm.tone_stock));
-	if (h == FPM_TONE_FNV)
-		return true;
-	fenykl_log_err(&fenykl_pmode_log, "tone table: FNV %08x, image %08x: no tone curve", h,
-		       FPM_TONE_FNV);
-	return false;
-}
-
 /* Every stock word, list and table the install relies on: 0, FPM_EAGAIN (a lookup the
    boot builds is empty) or FPM_ESTOCK (every failure logged). */
 static int fpm_check(void)
@@ -391,7 +423,7 @@ static bool fpm_entry_ok(const struct fenykl_pmode *e)
 {
 	unsigned int len;
 
-	if (!e->id || !e->title || e->icon >= FENYKL_PMODE_ICONS)
+	if (!e || !e->id || !e->title || e->icon >= FENYKL_PMODE_ICONS)
 		return false;
 	len = fpm_len(e->id, FENYKL_PMODE_ID_MAX);
 	if (!len || len > FENYKL_PMODE_ID_MAX || !fpm_hash(e->id))
@@ -399,10 +431,8 @@ static bool fpm_entry_ok(const struct fenykl_pmode *e)
 	len = fpm_len(e->title, FENYKL_PMODE_TITLE_MAX);
 	if (!len || len > FENYKL_PMODE_TITLE_MAX)
 		return false;
-	for (unsigned int i = 0; e->tone && i < FENYKL_PMODE_TONE_N; i++)
-		if (e->tone[i] > FENYKL_PMODE_TONE_MAX)
-			return false;
-	return e->value >= FENYKL_PMODE_HOLE_MIN && e->value <= FENYKL_PMODE_HOLE_MAX;
+	return (e->value >= FENYKL_PMODE_HOLE_MIN && e->value <= FENYKL_PMODE_HOLE_MAX) ||
+	       (e->value >= FENYKL_PMODE_LOOK_MIN && e->value <= FENYKL_PMODE_LOOK_MAX);
 }
 
 static bool fpm_same(const struct fenykl_pmode *a, const struct fenykl_pmode *b)
@@ -410,18 +440,27 @@ static bool fpm_same(const struct fenykl_pmode *a, const struct fenykl_pmode *b)
 	return a->value == b->value || fpm_hash(a->id) == fpm_hash(b->id);
 }
 
-/* e's value or id hash is another declared entry's. */
+/* e's value or id hash is another declared entry's or an added one's (e itself, added again). */
 static bool fpm_clash(const struct fenykl_pmode *e)
 {
 	for (const struct fenykl_pmode *d = fenykl_pmodes_start; d < fenykl_pmodes_end; d++)
 		if (d != e && fpm_same(d, e))
 			return true;
+	for (unsigned int i = 0; i < fpm.nadded; i++)
+		if (fpm_same(fpm.added[i], e))
+			return true;
 	return false;
 }
 
-/* The linker script refuses more than FENYKL_PMODE_MAX declarations. */
+static unsigned int fpm_declared(void)
+{
+	return (unsigned int)(fenykl_pmodes_end - fenykl_pmodes_start);
+}
+
+/* No add from here on. The linker script refuses more than FENYKL_PMODE_MAX declarations. */
 int fpm_open(void)
 {
+	fpm.started = true;
 	for (const struct fenykl_pmode *d = fenykl_pmodes_start; d < fenykl_pmodes_end; d++) {
 		bool ok = fpm_entry_ok(d);
 
@@ -429,7 +468,7 @@ int fpm_open(void)
 			continue;
 		fenykl_log_err(&fenykl_pmode_log, "declared entry %u (%s): %s",
 			       (unsigned int)(d - fenykl_pmodes_start), d->id ? d->id : "?",
-			       ok ? "value or id taken" : "bad id, title, value, icon or tone");
+			       ok ? "value or id taken" : "bad id, title, value or icon");
 		fpm.open_bad = true;
 	}
 	if (!fpm.open_bad)
@@ -439,13 +478,32 @@ int fpm_open(void)
 	return FENYKL_PMODE_EARG;
 }
 
-/* The declared entries by value: their count. */
+/* Before the start only: the library task, created by it, reads the list without a lock. */
+int fenykl_pmode_add(const struct fenykl_pmode *e)
+{
+	int r = 0;
+
+	if (fpm.started)
+		r = FENYKL_PMODE_EBUSY;
+	else if (!fpm_entry_ok(e) || (e >= fenykl_pmodes_start && e < fenykl_pmodes_end) ||
+		 fpm_clash(e) || fpm_declared() + fpm.nadded >= FENYKL_PMODE_MAX)
+		r = FENYKL_PMODE_EARG;
+	else
+		fpm.added[fpm.nadded++] = e;
+	if (r)
+		fpm_log_id(FENYKL_LOG_ERROR, "add %s: %d", e ? e->id : NULL, (uint32_t)r, 0, 0);
+	return r;
+}
+
+/* The declared and added entries by value: their count. */
 static unsigned int fpm_list(const struct fenykl_pmode **l)
 {
 	unsigned int n = 0;
 
 	for (const struct fenykl_pmode *d = fenykl_pmodes_start; d < fenykl_pmodes_end; d++)
 		l[n++] = d;
+	for (unsigned int i = 0; i < fpm.nadded; i++)
+		l[n++] = fpm.added[i];
 	for (unsigned int i = 1; i < n; i++)
 		for (unsigned int k = i; k && l[k - 1]->value > l[k]->value; k--) {
 			const struct fenykl_pmode *t = l[k];
@@ -522,14 +580,6 @@ static const struct fenykl_pmode *fpm_entry_of(uint32_t e)
 	return e ? fpm_shared()->ent[e - 1u] : NULL;
 }
 
-/* The curve state e develops with: the entry's, else the stock table. */
-static const uint16_t *fpm_tone_of(uint32_t e)
-{
-	const struct fenykl_pmode *p = fpm_entry_of(e);
-
-	return p && p->tone ? p->tone : fpm.tone_stock;
-}
-
 /* old's on_change, then new's if it is another function. */
 static void fpm_notify(const struct fenykl_pmode *old, const struct fenykl_pmode *new)
 {
@@ -557,8 +607,10 @@ static void fpm_set_begin(const struct fenykl_pmode *new, bool deliver)
 		fpm.changes++;
 	}
 	fenykl_irq_restore(psw);
-	if (go)
-		fpm_notify(old, new);
+	if (!go)
+		return;
+	fpm_notify(old, new);
+	fpm_subs_swap(new, false);
 }
 
 /* Stores natural from the props and delivers what current() then says, both in one masked region,
@@ -584,11 +636,46 @@ static void fpm_sync(void)
 		fpm.changes++;
 		fenykl_irq_restore(psw);
 		fpm_notify(old, cur);
+		fpm_subs_swap(cur, true);
 		fpm.delivering = false;
 	}
 }
 
-static int fpm_tone_put(const uint16_t *to);
+/* The sub-settings' install and boot rule as a delivery: a set meanwhile neither delivers nor
+   swaps (fpm_sync does both after it). The stores take the row of the entry delivered so far, so
+   the holder always is that entry's row and the next delivery swaps from it. */
+static void fpm_subs_boot(const struct fenykl_pmode *const *l, unsigned int n)
+{
+	const struct fenykl_pmode *cur;
+	uint32_t psw = fenykl_irq_save();
+
+	fpm.delivering = true;
+	cur = fpm.delivered;
+	fenykl_irq_restore(psw);
+	fpm_subs_install(l, fpm.hash, n, cur);
+	fpm.delivering = false;
+}
+
+/* A swap whose writes did not hold, again, as a delivery: a set meanwhile neither delivers nor
+   swaps (fpm_sync does both at the next tick). */
+static void fpm_subs_retry(void)
+{
+	const struct fenykl_pmode *cur;
+	uint32_t psw;
+
+	if (!fpm_subs_stale())
+		return;
+	psw = fenykl_irq_save();
+	if (fpm.in_set) {
+		fenykl_irq_restore(psw);
+		return;
+	}
+	fpm.delivering = true;
+	cur = fpm.delivered;
+	fenykl_irq_restore(psw);
+	fpm_subs_swap(cur, true);
+	fpm.delivering = false;
+}
 
 /* The index of row in our member list, -1 if it is not one of its rows. */
 static int fpm_row_index(const void *row)
@@ -623,8 +710,6 @@ static void fpm_set(const void *row)
 		fpm_untag(e);
 	else
 		s->foreign++;
-	if (fpm.tone_in != fpm_tone_of(e))
-		fpm_tone_put(fpm.tone_stock);
 	fw_setting_member_write(row, FPM_ID);
 	/* an entry's row stores Natural's props */
 	if (e)
@@ -706,7 +791,6 @@ int fpm_install(void)
 	const struct fenykl_pmode *l[FENYKL_PMODE_MAX];
 	uint32_t props, start;
 	unsigned int n;
-	bool tones = false;
 	int r;
 
 	if (fpm.n)
@@ -729,12 +813,13 @@ int fpm_install(void)
 	n = fpm_list(l);
 	if (!n) {
 		fenykl_log_info(&fenykl_pmode_log, "no entries");
+		fpm_subs_install(l, fpm.hash, 0, NULL);
 		return 0;
 	}
-	for (unsigned int k = 0; k < n; k++)
-		tones = tones || l[k]->tone;
-	fpm.tone_saved = tones && fpm_tone_save();
-	fpm.tone_in = fpm.tone_stock;
+	if (fpm_lc_check(l, n)) {
+		fenykl_log_err(&fenykl_pmode_log, "install: stock check failed, nothing written");
+		return FPM_ESTOCK;
+	}
 	/* the rule first: it only matters once the values are listed */
 	r = fpm_rule_install(l, n);
 	if (r)
@@ -764,16 +849,16 @@ int fpm_install(void)
 	}
 	if (fpm_saved && !start)
 		fenykl_cfg_set(&fenykl_cfg_fpm_saved, 0);
+	fpm_subs_boot(l, n);
 	/* fpm.synced stays 0: the tick persists a set made since the setter went in (calls was 0) */
 	fpm.n = n;
 	/* current() names an entry only from here on; the start entry goes out with it */
 	fpm_sync();
 	for (unsigned int k = 0; k < n; k++)
-		fenykl_log_info(&fenykl_pmode_log, "entry %x %s: icon %u, tone %s", l[k]->value,
-				l[k]->id, l[k]->icon,
-				!l[k]->tone ? "none" : fpm.tone_saved ? "ready" : "off");
-	fenykl_log_info(&fenykl_pmode_log, "installed %u entries, start as %s (props %04x)", n,
-			start ? l[start - 1u]->id : "none", props);
+		fpm_log_id(FENYKL_LOG_INFO, "entry %x %s: icon %u", l[k]->id, l[k]->value,
+			   l[k]->icon, 0);
+	fpm_log_id(FENYKL_LOG_INFO, "installed %u entries, start as %s (props %04x)",
+		   start ? l[start - 1u]->id : "none", n, props, 0);
 	return 0;
 }
 
@@ -786,64 +871,6 @@ const struct fenykl_pmode *fenykl_pmode_current(void)
 }
 
 /* --- tick --- */
-
-/* The curve the state wants: the current entry's while gradation is Normal and no picture-mode
-   bracketing runs, else the stock table; the one in while a set runs (the setter switches). */
-static const uint16_t *fpm_tone_want(void)
-{
-	bool gate = fpm_prop(FPM_PROP_GRADATION) == 0 && fpm_prop(FPM_PROP_GRAD_AUTO) == 0 &&
-		    fpm_prop(FPM_PROP_BRACKET) == 0;
-
-	if (fpm.in_set)
-		return fpm.tone_in;
-	return fenykl_pmode_current() && gate ? fpm_tone_of(fpm_shared()->entry) : fpm.tone_stock;
-}
-
-/* Puts the curve `to` (NULL: fpm_tone_want, decided under the mask) in the table (an entry's, also
-   over another entry's curve, or the stock table) through the uncached alias, if the table holds
-   what it should. Under masked interrupts, as the task and the setter (another CPU0 task, stock
-   only) both call it; then the D-cache written back so CPU0 drops its stale lines of the table. A
-   curve that does not read back is followed by the stock table, written unconditionally. Any
-   failure ends the tone patch for the boot. */
-static int fpm_tone_put(const uint16_t *to)
-{
-	const uint16_t *from;
-	uint32_t psw;
-	bool held = true, read_back = true;
-
-	if (!fpm.tone_saved || fpm.tone_in == to)
-		return 0;
-	psw = fenykl_irq_save();
-	if (!to)
-		to = fpm_tone_want();
-	from = fpm.tone_in;
-	if (from == to) {
-		fenykl_irq_restore(psw);
-		return 0;
-	}
-	for (unsigned int i = 0; held && i < FENYKL_PMODE_TONE_N; i++)
-		held = fenykl_rd16(fpm_tone_addr(i)) == from[i];
-	for (unsigned int i = 0; held && i < FENYKL_PMODE_TONE_N; i++)
-		fenykl_wr16(fpm_tone_addr(i), to[i]);
-	for (unsigned int i = 0; held && i < FENYKL_PMODE_TONE_N; i++)
-		read_back = read_back && fenykl_rd16(fpm_tone_addr(i)) == to[i];
-	if (held && !read_back && to != fpm.tone_stock)
-		for (unsigned int i = 0; i < FENYKL_PMODE_TONE_N; i++)
-			fenykl_wr16(fpm_tone_addr(i), fpm.tone_stock[i]);
-	fpm.tone_in = held && read_back ? to : fpm.tone_stock;
-	if (!held || !read_back)
-		fpm.tone_saved = false;
-	fenykl_irq_restore(psw);
-	fenykl_dcache_flush();
-	if (!held || !read_back) {
-		fenykl_log_err(&fenykl_pmode_log, "tone %s: %s, no tone curve for the boot",
-			       to == fpm.tone_stock ? "off" : "on",
-			       held ? "no read-back" : "the table changed");
-		return FPM_ESTOCK;
-	}
-	fenykl_log_info(&fenykl_pmode_log, "tone %s", to == fpm.tone_stock ? "off" : "on");
-	return 0;
-}
 
 /* An entry's row untagged, props not Natural's on two ticks with no setter call between: the props
    were written past the setting layer (e.g. a recall). Natural's row is untagged again, so {2, 0}
@@ -897,7 +924,8 @@ void fpm_tick(void)
 			fenykl_cfg_set(&fenykl_cfg_fpm_saved, (int32_t)want);
 	}
 	fpm_sync();
-	fpm_tone_put(NULL);
+	fpm_subs_retry();
+	fpm_subs_tick();
 }
 
 void fpm_step(void)
@@ -946,7 +974,6 @@ int fenykl_pmode_start(void)
 
 	if (fpm.started)
 		return FENYKL_PMODE_EBUSY;
-	fpm.started = true;
 	r = fpm_open();
 	if (r)
 		return r;
@@ -968,8 +995,8 @@ void fenykl_pmode_get_stats(struct fenykl_pmode_stats *st)
 	st->changes = fpm.changes;
 	st->n = fpm.n;
 	st->current = fenykl_pmode_current();
-	st->tone_on = fpm.tone_saved && fpm.tone_in != fpm.tone_stock;
 	st->failed = fpm.failed;
+	fpm_subs_stats(st);
 }
 
 void fenykl_pmode_status(void)
@@ -977,9 +1004,11 @@ void fenykl_pmode_status(void)
 	struct fenykl_pmode_stats st;
 
 	fenykl_pmode_get_stats(&st);
-	fenykl_log_info(&fenykl_pmode_log, "status: entries %u, current %s, tone %u, failed %u", st.n,
-			st.current ? st.current->id : "none", st.tone_on, st.failed);
+	fpm_log_id(FENYKL_LOG_INFO, "status: entries %u, current %s, failed %u",
+		   st.current ? st.current->id : "none", st.n, st.failed, 0);
 	fenykl_log_info(&fenykl_pmode_log, "status: sets %u (other core %u, foreign %u), drift %u",
 			st.calls, st.other_core, st.foreign, st.drift);
 	fenykl_log_info(&fenykl_pmode_log, "status: on_change deliveries %u", st.changes);
+	fenykl_log_info(&fenykl_pmode_log, "status: subs %d, swaps %u, edits %u, max %u us",
+			st.subs, st.subs_swaps, st.subs_edits, st.subs_max_us);
 }
