@@ -53,6 +53,10 @@ fenykl is a project providing a firmware mod infrastructure for the E-M10 Mark I
     <td><strong>Pixel-art Picture Modes</strong></td>
     <td>Three extra entries in the stock Picture Mode list</td>
   </tr>
+  <tr>
+    <td><strong>Custom looks</strong></td>
+    <td>Up to ten more Picture Modes from a <code>FENYKL.LKS</code> file on the card, made in the looks web editor (<a href="web/README.md"><code>web/</code></a>): tone curve, colour, sharpness and white-balance shift. Strengths are not calibrated yet (<a href="sdk/docs/looks.md"><code>sdk/docs/looks.md</code></a>)</td>
+  </tr>
 </table>
 
 <table align="center">

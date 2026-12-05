@@ -7,9 +7,9 @@ it. No reflashing per plugin: the firmware is flashed once.
 The SDK is split per camera (`arch/<camera>/`, see Layout). The target is `em10ii` (OM-D E-M10 Mark II
 v1.4, three MN10300 cores): the runtime, `string`, `log`, `cfg`, the settings tab (`lib/ui.c` +
 `lib/ui_em10ii.c`), the HUD library (`lib/hud.c` + `lib/hud_em10ii.c`: GUI widgets), the body API's
-`lens`, `batt`, `afc`, `shot` and `wb_base` groups, slots (data pointer words, `lib/slots.c`), code
-hooks (`arch/em10ii/hooks.c`), the event layer, Button Function entries, pre-capture and the dev
-monitor; `main` and
+`lens`, `batt`, `afc`, `shot`, `wb_base` and `look_tables` groups, slots (data pointer words,
+`lib/slots.c`), code hooks (`arch/em10ii/hooks.c`), the event layer, Button Function entries,
+pre-capture and the dev monitor; `main` and
 `hello` build for it.
 
 ## Status
@@ -26,7 +26,7 @@ monitor; `main` and
 | E-M10 II settings tab (`lib/ui.c` + `lib/ui_em10ii.c`) and configuration | simulator (`tests/test_sim.py`, `ui_em10ii`; `cfg` load, parser, carried lines, save: `tests/test_cfg_sim.py`); the tab mechanism (Custom tab L, native rows, patched stock pickers) ran on the camera in a probe plugin (2026-11-19); this library **works on the camera** (2026-11-20: the main plugin's tab with sets saved and kept over a reboot; 41 rows on 6 pages, ENUMs up to 26 names, the removal; `docs/ui.md` 7); its own tab icon **works on the camera** (2026-11-20). `cfg` save to `C:\FENYKL.CF0` and reload after a power cycle **work on the camera** (2026-10-23) |
 | event layer (`lib/event.c`) | simulator (`tests/test_sim.py`, `fnfunc_em10ii`); a pass-through handler ran on the camera (`docs/fnfunc.md`) |
 | Button Function entries (`lib/fnfunc_em10ii.c`) | simulator (`tests/test_sim.py`, `fnfunc_em10ii`); Fn3's entry and press listener ran on the camera, Fn1/Fn2/REC/L-Fn and main's screenshot through it not yet |
-| Picture Mode entries (`lib/pmode_em10ii.c`, `lib/pmode_rule_em10ii.c`, `pmode` capability, opt-in, values 0x16..0x18) | simulator (`tests/test_pmode.py`, one and three entries); **ran on the camera** with the main plugin's three entries: install, menu and SCP strip selection, start on the saved entry, borrowed icons in the SCP strip and the live-view indicator; the full SCP cell, header and title wrappers simulator only (`docs/pmode.md`) |
+| Picture Mode entries (`lib/pmode_em10ii.c`, `lib/pmode_rule_em10ii.c`, `lib/pmode_subs_em10ii.c`, `pmode` capability, opt-in, values 0x16..0x18 and 0x1C..0x25) | simulator (`tests/test_pmode.py`, one, three and thirteen entries, ten of them added at runtime, the per-entry sub-settings on a mock setting layer); **ran on the camera** with the main plugin's three entries: install, menu and SCP strip selection, start on the saved entry, borrowed icons in the SCP strip and the live-view indicator, the full SCP cell with its title and header; with the main plugin's ten look rows runtime adds, the values 0x1C..0x25 and the per-entry sub-settings (`.subs`); the header on Gradation and the Live Control icon switch's code patches simulator only (`docs/pmode.md`) |
 | card gate at run time (`fenykl_usb_cable_present`, `fenykl_card_io_allowed`; the logging library holds its flushes) | not run on the camera: once a cable was seen the gate stays closed until power-off (Cable at run time) |
 | E-M10 II HUD (`lib/hud.c` + `lib/hud_em10ii.c` + `lib/hud_rle.c`: elements as stock image widgets on the live-view info panel through three GUI slots, INFO-screen property, palette pick below 0x80, camera font and live-view images) | simulator (`tests/test_hud_sim.py`: text with the E-M10 II font and images, the visibility predicate, output device, palette pick, the widget backend against GUI mocks, the encoder); camera: the widget mechanism with one widget (2026-11-17: shown on every still INFO screen on LCD and EVF, gone in movie and the menu, no GUI heap leak over 28 panel builds); the one re-create at boot of a panel built before the init: simulator only; the overlay it replaces drew `projects/main`'s blocks (2026-10-23) |
 | E-M10 II own contrast client (`lib/afc.c` with `arch/em10ii/fenykl_body.h`) and `projects/main`'s focus meter | **works on the camera** (2026-10-26): the read-only meter in S-AF and C-AF; in MF 4 attaches, callbacks in an ISR at 31 or 64 frames/s, every stop done, S-AF locking after MF, no error, no call on another core. Not run: a half press while attached |
@@ -37,6 +37,7 @@ monitor; `main` and
 | E-M10 II own DSP programs (`lib/dsp_*_em10ii.c`, opt-in `dsp` capability, `docs/dsp.md`) | **simulator and host tests only** (`tests/test_dsp.py`): the CPU1 setup wrapper, the packed-body decoder, the image admission, the request checks, the status mapping and the shutdowns; the relocated start of an image through the same setup slot ran on the camera from the exec region; this library's image load and its cmd 0xE wrapper ran on the camera through the live-view stage, its cmd 0xF jobs not yet |
 | E-M10 II live-view DSP stage (`lib/lvc1_em10ii.c`, `lib/lvc1/leaf.S`, `include/lvc1.h`, with the `dsp` capability, `docs/dsp.md` 7) | simulator (`tests/test_lvc1.py`: the install, both leaves, the flag's order, the wrapper, the hold, lost runs); **ran on the camera** with the three pixel-art looks in LCD still live view (`docs/dsp.md` 7); not checked: movie, EVF, HDMI |
 | `projects/main`'s pixel-art Picture Modes (`main_pixel*.c`: three Picture Mode entries, stills pixelized on the developed YC by DSP kernels, `docs/pixelart.md`) | simulator (`tests/test_pixelart.py`: the CPU parameters against the looks' reference vectors (`tests/test_pixelart_vectors.py`), the still pass and the Rec View with a stub DSP); the kernels bit-exact on the DSP emulator against the integer reference (`tests/test_pixelart_kernels.py`), generated at build time; the live-view preview, the stills and the Rec View ran on the camera with the three looks (the live-view DSP stage above) |
+| `projects/main`'s custom looks (`main_looks.c`: `C:\FENYKL.LKS` read at start, one Picture Mode entry per look at 0x1C.., option `main.looks.on`; `main_looks_apply.c`, `main_cmx.c`, `main_looks_wb.c`: a look's tone, sharpness, Cb/Cr, six-axis, matrix and WB fine-tune stages while its row is current, `look_tables` capability; `docs/looks.md` 10) | simulator (`tests/test_main_looks.py`: rows, values, icons, the log, a missing, empty, truncated or oversized file, too many looks, rejected looks, a refused row, the option and the card gate; `tests/test_main_looks_apply.py`: every stage on the stock image's bytes, byte-exact restores, the gate, the one-writer protocol, refused stages, the matrix fit and its refit on an R/B swap toggle, the WB fine-tune copies, their resync, the setting-layer cache repair, CWB, an override move and a foreign word); the rows **ran on the camera** (ten looks, menu and SCP strip sets, the start on the saved look, the option, a rejected file); the effects **ran on the camera** (each stage alone and together in the tables and in stills, byte-exact restores, the R/B swap refit, the WB fine-tune and its cache repair, the dial and bracketing gates); **not calibrated**: every strength is a placeholder (the six-axis step far too large); live view may keep the previous look's Cb/Cr, six-axis, sharpness and WB fine-tune after a change until something recomputes it, stills are correct (`docs/looks.md` 10.2) |
 | E-M10 II hooks (`arch/em10ii/hooks.c`, CPU0 I-cache invalidate) | simulator (`tests/test_sim.py`, `hooks_em10ii`); the I-cache invalidate verified on the camera with a probe (2026-10); a hook probe installed its hooks on the camera (2026-10-19) and removed them cleanly, CPU0 only (2026-10-20) |
 | E-M10 II one-word code patch (`fenykl_code_patch_word`, `arch/em10ii/hooks.c`) | simulator (`tests/test_sim.py`, `hooks_em10ii`); ran on the camera in the live-view stage's install, which patches both CPU2 call words with it |
 | E-M10 II CPU2 calls (`fenykl_cpu2_call`, CPU2 I-cache clear, `arch/em10ii/cpu2*.c`) | host check of the CPU2 object (`tests/test_cpu2.py`); the same CHCTR sequence ran on CPU1 through cpucall on the camera; on CPU2 it runs in every live-view stage install on the camera (its result in the install's log line), not checked on its own |
@@ -111,11 +112,11 @@ carries on as stock. `fenykl.h` provides:
 | `FENYKL_UNCACHED(p)` | uncached alias of a DRAM address (`(p & 0x3FFFFFFF) \| 0x80000000`); `fenykl_target.h` |
 | `fenykl_rd8/16/32(a)`, `fenykl_wr8/16/32(a, v)`, `fenykl_dram_ptr(a, align)` | volatile reads and writes of firmware memory; `fenykl_dram_ptr`: `a` lies in the cached DRAM window (`firmware.toml` `dram_start`..`dram_end`) or its uncached alias and is aligned |
 | `FENYKL_TIMER_NOW()`, `FENYKL_TIMER_ELAPSED(from, to)` | the free-running 1 MHz timer (30 bit, both cores) and the wrap-safe difference of two readings |
-| `fenykl_task_sleep`, `fenykl_fopen`, `fenykl_fwrite`, `fenykl_fclose`, `fenykl_sprintf`, `FENYKL_ORIG(name)` | the same firmware services under SDK names (every target has them), for plugins that name no `fw_` symbol (Body API) |
+| `fenykl_task_sleep`, `fenykl_fopen`, `fenykl_fread`, `fenykl_fwrite`, `fenykl_fclose`, `fenykl_malloc`, `fenykl_free`, `fenykl_sprintf`, `FENYKL_ORIG(name)` | the same firmware services under SDK names (every target has them), for plugins that name no `fw_` symbol (Body API); `fenykl_malloc`/`fenykl_free` are task context only, at most `FENYKL_MALLOC_MAX` bytes per block, and freeing NULL is a firmware error |
 | `fenykl_irq_save`, `_restore`, `fenykl_task_create`, `_wait`, `_wake` | task and interrupt helpers (`fenykl_target.h`; `fenykl_task_wait` returns early on `fenykl_task_wake`, `fenykl_task_sleep` does not) |
 | `memcpy`, `memmove`, `memset`, `memcmp` | linked in (GCC emits calls to them even with `-ffreestanding`) |
 
-There is no libc: no `printf`, `malloc` comes from the firmware (`fw_malloc`/`fw_free`), formatted text
+There is no libc: no `printf`, `malloc` comes from the firmware (`fenykl_malloc`/`fenykl_free`), formatted text
 via `fw_sprintf` into a buffer. `float`/`double` work through libgcc soft-float but are slow. There is no
 `strlen` either; the examples carry a three-line `length()`.
 
@@ -226,7 +227,8 @@ sources = ["feat_focus.c", "feat_dof.c"]
 | `batt` | `fenykl_batt_read`, `fenykl_power_src`, `fenykl_power_src_batt` | `batt_vbat`, the 1 Hz check's stored value, and `power_src(_check)` |
 | `afc` | also `fenykl_af_mf`, `_half`, `_target_area`, `_all_targets`, `_grid`; the contrast driver protocol for `lib/afc.c`: `fenykl_cnt_*`, `FENYKL_CNT_*` | `take_focus`, `trg_half`, `take_fcs_af_mode2fcs`, the `fcs_*` grid words, fcs's contrast context and fc buffer, the driver's client list `cnt_unit` |
 | `shot` | `fenykl_disp_*`, `fenykl_osd_*`, `fenykl_frames_*`, `fenykl_shot_cond`, `fenykl_shot_buf_*`, `fenykl_dram`, `fenykl_cached`, `FENYKL_DISP_*`, `FENYKL_OSD_*`, `FENYKL_FRAMES_*` | display state and registers (`disp_*`), `gpi_*`, `osd_shadow`, `osd_palette`, the PRIM image pool (`pool_prim`, `pool_table`, `imgbuff_alloc`/`_addr`/`_free`) |
-| `wb_base` | `fenykl_wb_base_slot`, `_base_head`, `_base_entry_ok`, `fenykl_wb_mode`, `fenykl_wb_lv_matrix`, `FENYKL_WB_BASE_N`, `FENYKL_WB_MAT_N` | the registry words of the colour-matrix base properties 0xAA6A/0xAA4A/0xAA5A, WB prop 0x8121, `wb_lv_cmx` |
+| `wb_base` | `fenykl_wb_base_slot`, `_base_head`, `_base_entry_ok`, `fenykl_wb_light`, `_light_base`, `fenykl_wb_mode`, `fenykl_wb_lv_matrix`, `FENYKL_WB_BASE_N`, `FENYKL_WB_MAT_N`, `_LIGHT_N` | the registry words of the colour-matrix base properties 0xAA6A/0xAA4A/0xAA5A, the light matrices' prop ids `wb_light_ids`, WB prop 0x8121, `wb_lv_cmx` |
+| `look_tables` | `fenykl_look_tone`, `_tone_fnv`, `_sharp`, `_sharp_stock`, `_gains`, `_gains_stock`, `_sx_entry`, `_sx_stock`, `_sx_tail_ok`, `_sx_a1`, `_sx_d0`, `fenykl_look_bracketing`, `fenykl_look_wb_slot`, `_wb_entry_ok`, `_wb_el`, `_wb_cache`, `_wb_cache_on`, `_wb_cwb`, `FENYKL_LOOK_TONES`, `_SHARP_N`, `_GAINS_N`, `_SX_N`, `_SX_KEY`, `_SX_TAIL`, `_WB_PROPS`, `_WB_N`, `_WB_ELS`, `_WB_CACHE_N` | the seven Natural Y tone tables `look_tone_*`, the sharpness gains `look_sharp`, the Cb/Cr pair pointers `look_gains` and pairs `look_gain_pairs`, Natural's six-axis entry `look_sx_entry`, arrays `look_sx_a1` / `look_sx_d0` and tail `look_sx_tail`, prop 0xD191, the WB fine-tune props 0x84F9 / 0x9679, the setting layer's cache `look_wb_cache` and its flag prop 0xDB1, the WB kind prop 0x8121 |
 
 `projects/main` is written this way (`tests/test_plugin_build.py` fails on any `fw_`/`FW_` name in it);
 `hello` keeps using the firmware directly. The test sees main's own files only: SDK headers main
@@ -273,6 +275,10 @@ boots, boot header, 4 MiB cap at init).
 Persistent options: the **configuration library** (`sdk/docs/config.md`, linked into every plugin),
 `#include "cfg.h"`, `FENYKL_CFG_BOOL/INT/ENUM` declarations, `C:\FENYKL.CF0`/`CF1` with CRC and sequence number, a
 debounced saver task. `projects/main` uses it.
+
+Looks: the **looks file parser** (`sdk/docs/looks.md`), `#include "looks.h"`; reads the text of
+`C:\FENYKL.LKS` (custom looks as parameter records) into structs generated from `looks/effects/*.toml`,
+and writes it back in canonical form; opt-in (`[capabilities.looks]`). `projects/main` uses it for its look rows.
 
 Settings tab: the **ui library** (`sdk/docs/ui.md`), `#include "ui.h"`; a native Custom menu tab
 "L. Fenykl" with an info row and one stock row per grouped cfg option (BOOL or ENUM with up to 26 names, at most 40),
@@ -521,7 +527,7 @@ the E-M10 II:
 | `cam_req_done_cb` | `calls` | `void cb(unsigned status, void *req)`: camera request done callback (request +0x38) |
 
 **SDK slots.** The slots of pre-capture, the HUD and the Picture Mode entries (`lib/precap_em10ii.c`,
-`lib/hud_em10ii.c`, `lib/pmode_em10ii.c`, `lib/pmode_rule_em10ii.c`):
+`lib/hud_em10ii.c`, `lib/pmode_em10ii.c`, `lib/pmode_rule_em10ii.c`, `lib/pmode_subs_em10ii.c`):
 `target.toml` lists them in `sdk_slots`, the generator emits their descriptors for every plugin, and
 a `plugin.toml` that lists one in `slots` is refused at build time. An SDK hook or slot whose CPU1 scope is
 unproven needs `target.toml`'s acknowledgement, `sdk_cpu1_unproven` (the counterpart of a plugin's
@@ -623,7 +629,7 @@ and CPU1 only); `tests/test_cpu2.py` checks its object. The sequence is shared w
   structures, without a reviewed design.
 - **Memory:** code, data and `.bss` live in 0x60DA5000..0x60E0C000 (412 KiB incl. the 28-byte
   header); the link fails if they do not fit. The `FENYKL` task stack follows at 0x60E0C000..0x60E10000.
-  Bigger buffers: `fw_malloc`, at most 0x4000 bytes per call (larger requests return NULL).
+  Bigger buffers: `fenykl_malloc`, at most 0x4000 bytes per call (larger requests return NULL).
 - **Caches:** buffers handed to file or DMA code should be uncached addresses
   (`FENYKL_UNCACHED(buf)`); read results back through the uncached alias, or call
   `fenykl_dcache_flush()` first.
@@ -734,6 +740,9 @@ applies that loader's checks in the loader's order (`payload.check_image`).
 | `lib/log.c`, `lib/log_rec.c`, `lib/log_int.h` | logging library: `log_rec.c` record writers (CPU1 code, both cores), `log.c` flusher, init, tee; design `docs/logging.md` |
 | `docs/logging.md` | logging library reference |
 | `lib/cfg.c` | configuration library: load, parser, save, saver task; doc `docs/config.md` |
+| `include/looks.h`, `lib/looks_parse.c` | looks file parser and writer (`C:\FENYKL.LKS`); doc `docs/looks.md` |
+| `include/looks_compile.h`, `lib/looks_compile.c` | look compiler: parameters to tone curve, matrix, Cb/Cr, WB, six-axis and sharpness tables; doc `docs/looks.md` 8 |
+| `looks/format.toml`, `looks/effects/*.toml`, `include/looks_schema.h`, `lib/looks_schema.c` | the looks file's format constants, diagnostic codes and one parameter schema per effect; the C structs and key table generated from them (`python3 -m fenykl.looks gen`, which also writes `web/src/lib/gen/schema.ts`) |
 | `lib/event.c` | event layer: the SDK's `appevent_post` hook runs the plugin's handlers by priority; doc `docs/event.md` |
 | `lib/fnfunc_em10ii.c` | Button Function entries: a plugin function in the stock function pickers of Fn1, Fn2, Fn3, REC and L-Fn, with a press callback; doc `docs/fnfunc.md` |
 | `lib/hud.c` | HUD library: live-view text elements and their rendering; doc `docs/hud.md` |
@@ -743,7 +752,7 @@ applies that loader's checks in the loader's order (`payload.check_image`).
 | `lib/still_em10ii.c` | still pixel hook, E-M10 II only: four REC hooks route an armed Natural JPEG job through the two-stage develop and run the plugin's callback on its YC before the encode; doc `docs/still.md` |
 | `include/lvfx.h`, `lib/lvfx_em10ii.c` | live-view gate, E-M10 II only, opt-in (`[capabilities.lvfx]` in plugin.toml): the camera state and the image area of the LCD live-view frame (`fenykl_lvfx_gate`); doc `docs/dsp.md` 7.3 |
 | `lib/devmon_em10ii.c`, `lib/devmon_cpu1_em10ii.c`, `lib/devmon_proto.c`, `lib/devmon_int.h` | dev monitor, opt-in (`[capabilities.devmon]` in plugin.toml): CPU0 monitor and test program tasks, the CPU1 server, the protocol helpers; doc `docs/devmon.md` |
-| `lib/pmode_em10ii.c`, `lib/pmode_rule_em10ii.c`, `lib/pmode_int.h` | Picture Mode entries, E-M10 II only, opt-in (`[capabilities.pmode]` in plugin.toml): plugin Picture Modes declared by modules (`FENYKL_PMODE`, linker section `.fenykl_pmode`), installed by the library's task, in the stock Picture Mode list (tag rows, setter, mode rule and value check, SCP cells, live-view and Live Control icons), each with its own API value, icon, optional tone curve and on_change; doc `docs/pmode.md` |
+| `lib/pmode_em10ii.c`, `lib/pmode_rule_em10ii.c`, `lib/pmode_subs_em10ii.c`, `lib/pmode_int.h` | Picture Mode entries, E-M10 II only, opt-in (`[capabilities.pmode]` in plugin.toml): plugin Picture Modes declared by modules (`FENYKL_PMODE`, linker section `.fenykl_pmode`), installed by the library's task, in the stock Picture Mode list (tag rows, setter, mode rule and value check, SCP cells, live-view and Live Control icons), each with its own API value, icon and on_change, and per entry (`.subs`) Natural's sub-settings kept per entry; doc `docs/pmode.md` |
 | `include/dsp.h`, `lib/dsp_em10ii.c`, `lib/dsp_cpu1_em10ii.c`, `lib/dsp_lz.c`, `lib/dsp_int.h` | own DSP programs, opt-in (`[capabilities.dsp]` in plugin.toml): images, the packed-body decoder (`dsp_lz.c`), admission, posts and the done callback on CPU0, the live-view stage's hold of the image; the cmd 0xF setup wrapper, the cmd 0xE wrapper of the live-view stage and their arm on CPU1; doc `docs/dsp.md` |
 | `include/lvc1.h`, `lib/lvc1_em10ii.c` | the live-view DSP stage, E-M10 II only, with the `dsp` capability: the install (the cmd 0xE wrapper, the two leaves, the two CPU2 call words), the early-flip flag leaf (inline), arm and disarm, the settle, lost runs, the route and the stats; doc `docs/dsp.md` 7 |
 | `lib/lvc1/leaf.S`, `lib/lvc1/leaf.ld` | the stage's gate leaf (CPU2, in the boot1 padding at 0x6005C000), its source and link script; the bytes are pinned in `lvc1_em10ii.c` and checked against it by `tests/test_lvc1.py` |
@@ -780,9 +789,9 @@ applies that loader's checks in the loader's order (`payload.check_image`).
    in `py/fenykl/plugin.py`): without them `lib/event.c`, `fnfunc_em10ii.c`, `hud.c` + `hud_rle.c`, `ui.c`, `afc.c` +
    `afc_sm.c`, `shot.c` + `shot_pix.c`, `precap_em10ii.c` are not built. `ui` also needs the
    camera's page, `lib/ui_<camera>.c`.
-   `afc`, `lens`, `batt`, `shot` and `wb_base` are groups of `include/body.h`: list one once
-   `arch/<camera>/fenykl_body.h` implements it (the file must exist, with the GUI predicates, before
-   a plugin including `body.h` builds). Plugin files under `[capabilities.<name>]` follow them.
+   `afc`, `lens`, `batt`, `shot`, `wb_base` and `look_tables` are groups of `include/body.h`: list
+   one once `arch/<camera>/fenykl_body.h` implements it (the file must exist, with the GUI
+   predicates, before a plugin including `body.h` builds). Plugin files under `[capabilities.<name>]` follow them.
 5. Give `firmware.toml` a `[data.<name>]` entry for every `FW_<NAME>` the libraries and
    `arch/<camera>/fenykl_body.h` use (the build fails on a missing one), and `target.toml` an `[assets]` table if
    `fenykl assets dump` should read its stock image.
