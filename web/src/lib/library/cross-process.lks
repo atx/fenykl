@@ -1,0 +1,16 @@
+fenykl-looks 1
+# Hard contrast, a yellow-green cast and punchy colour.
+
+[look]
+id=cross-process
+name=Cross Process
+icon=vivid
+tone.contrast=+3
+colour.tint=-3
+colour.mix.b.r=-12
+colour.saturation=+3
+colour.cb=-3
+sixaxis.g.hue=+4
+sixaxis.c.sat=+3
+
+end

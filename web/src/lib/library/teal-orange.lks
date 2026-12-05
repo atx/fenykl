@@ -1,0 +1,17 @@
+fenykl-looks 1
+# Warm skin against teal shadows and skies.
+
+[look]
+id=teal-orange
+name=Teal & Orange
+icon=custom
+tone.contrast=+1
+colour.warmth=+2
+sixaxis.r.hue=+2
+sixaxis.y.hue=-2
+sixaxis.y.sat=+2
+sixaxis.g.hue=+5
+sixaxis.c.sat=+3
+sixaxis.b.hue=-3
+
+end

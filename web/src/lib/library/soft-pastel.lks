@@ -1,0 +1,15 @@
+fenykl-looks 1
+# Bright and airy: lifted blacks, low contrast, pale colour with a touch of pink.
+
+[look]
+id=soft-pastel
+name=Soft Pastel
+icon=muted
+tone.blacks=+4
+tone.midtones=+2
+tone.contrast=-3
+colour.warmth=+1
+colour.tint=+1
+colour.saturation=-4
+
+end

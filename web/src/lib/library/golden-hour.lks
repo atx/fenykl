@@ -1,0 +1,14 @@
+fenykl-looks 1
+# Late sun: warm and slightly magenta, open shadows, rich yellows.
+
+[look]
+id=golden-hour
+name=Golden Hour
+icon=portrait
+tone.shadows=+1
+tone.highlights=+1
+colour.warmth=+6
+colour.tint=+2
+sixaxis.y.sat=+2
+
+end

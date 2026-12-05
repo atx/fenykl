@@ -1,0 +1,16 @@
+fenykl-looks 1
+# Slide film character: dense shadows, rich blues, reds and greens.
+
+[look]
+id=punchy-slide
+name=Punchy Slide
+icon=vivid
+tone.shadows=-1
+tone.contrast=+3
+colour.warmth=-1
+colour.saturation=+4
+sixaxis.r.sat=+2
+sixaxis.g.sat=+2
+sixaxis.b.sat=+3
+
+end

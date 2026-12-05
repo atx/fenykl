@@ -1,0 +1,14 @@
+fenykl-looks 1
+# Faded blacks, soft contrast, warm and a little muted.
+
+[look]
+id=warm-fade
+name=Warm Fade
+icon=muted
+tone.blacks=+3
+tone.highlights=-1
+tone.contrast=-2
+colour.warmth=+4
+colour.saturation=-2
+
+end
