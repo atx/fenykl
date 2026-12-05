@@ -1,0 +1,65 @@
+# Tone: the Y tone curve, parameters in curve order. blacks, shadows, midtones, highlights and
+# whites move the curve at 0, 25, 50, 75 and 100 %; contrast is an S-curve on top.
+effect = "tone"
+prefix = "tone"
+title = "Tone"
+
+[[group]]
+id = "curve"
+kind = "tone_curve"
+label = "Tone curve"
+params = ["blacks", "shadows", "midtones", "highlights", "whites", "contrast"]
+
+[[param]]
+key = "blacks"
+type = "int"
+min = -7
+max = 7
+default = 0
+label = "Blacks"
+unit = "step"
+
+[[param]]
+key = "shadows"
+type = "int"
+min = -7
+max = 7
+default = 0
+label = "Shadows"
+unit = "step"
+
+[[param]]
+key = "midtones"
+type = "int"
+min = -7
+max = 7
+default = 0
+label = "Midtones"
+unit = "step"
+
+[[param]]
+key = "highlights"
+type = "int"
+min = -7
+max = 7
+default = 0
+label = "Highlights"
+unit = "step"
+
+[[param]]
+key = "whites"
+type = "int"
+min = -7
+max = 7
+default = 0
+label = "Whites"
+unit = "step"
+
+[[param]]
+key = "contrast"
+type = "int"
+min = -5
+max = 5
+default = 0
+label = "Contrast"
+unit = "step"

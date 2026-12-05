@@ -1,0 +1,33 @@
+# Whole-look settings. Keys of this effect have no prefix.
+effect = "look"
+prefix = ""
+title = "Look"
+
+[[param]]
+key = "icon"
+type = "enum"
+values = ["natural", "vivid", "muted", "portrait", "monotone", "custom"]
+default = "custom"
+label = "Icon"
+control = "icons"
+place = "header"
+
+[[param]]
+key = "sharpness"
+type = "int"
+min = -2
+max = 2
+default = 0
+label = "Sharpness"
+unit = "step"
+control = "segmented"
+
+[[param]]
+key = "mode"
+type = "enum"
+values = ["normal"]
+default = "normal"
+# A look of another mode would render as a different normal look: an unknown mode rejects it.
+unknown = "unknown-mode"
+label = "Mode"
+place = "hidden"

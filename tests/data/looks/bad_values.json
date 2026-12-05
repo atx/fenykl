@@ -1,0 +1,17 @@
+{
+  "status": "ok",
+  "looks": [
+    {"id": "good", "name": "Good one", "params": {"tone.shadows": -7}}
+  ],
+  "diags": [
+    {"line": 6, "look": 0, "code": "bad-value"},
+    {"line": 16, "look": 2, "code": "bad-value"},
+    {"line": 17, "look": 2, "code": "unknown-value"},
+    {"line": 18, "look": 2, "code": "bad-value"},
+    {"line": 19, "look": 2, "code": "bad-value"},
+    {"line": 20, "look": 2, "code": "bad-value"},
+    {"line": 21, "look": 2, "code": "bad-line"},
+    {"line": 22, "look": 2, "code": "bad-line"},
+    {"line": 27, "look": 3, "code": "bad-value"}
+  ]
+}

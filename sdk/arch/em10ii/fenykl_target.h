@@ -56,6 +56,9 @@ static inline void fenykl_dcache_flush(void)
 /* tslp_tsk's result on a timeout */
 #define FENYKL_TASK_ETIMEOUT (-50)
 
+/* fenykl_malloc's largest block [firmware.toml malloc] */
+#define FENYKL_MALLOC_MAX 0x4000u
+
 /* malloc refuses more than 0x4000 bytes; OlyTaskCreate remaps priorities 8..11 to 45/46/54/55. */
 static inline int fenykl_task_create(const char *name, void (*entry)(void), int prio,
 				     uint32_t stack_bytes)

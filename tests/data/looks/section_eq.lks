@@ -1,0 +1,9 @@
+fenykl-looks 1
+
+[look]
+id=a
+name=A
+[a]=[b]
+tone.shadows=+2
+
+end

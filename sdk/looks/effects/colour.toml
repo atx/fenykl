@@ -1,0 +1,133 @@
+# Colour: the colour matrix and the Cb/Cr gains. mix.X.Y adds Y into output channel X (the
+# diagonal is 1 minus the row sum); mono sets Cb and Cr to 0, the mix then acts as a B&W filter.
+effect = "colour"
+prefix = "colour"
+title = "Colour"
+
+[[group]]
+id = "wb"
+kind = "plane2d"
+label = "WB fine-tune"
+params = ["warmth", "tint"]
+
+[[group]]
+id = "mix"
+kind = "matrix3x3"
+label = "Colour mix"
+mono_label = "B&W filter mix"
+mono_by = "colour.mono"
+params = ["mix.r.g", "mix.r.b", "mix.g.r", "mix.g.b", "mix.b.r", "mix.b.g"]
+colors = ["#e05248", "#4cb860", "#4d7de0"]
+
+[[param]]
+key = "warmth"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Warmth"
+unit = "step"
+track = ["#4a8fd6", "#e89b3c"]
+
+[[param]]
+key = "tint"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Tint"
+unit = "step"
+track = ["#4db86a", "#d65ca8"]
+
+[[param]]
+key = "mix.r.g"
+type = "int"
+min = -50
+max = 50
+default = 0
+label = "R from G"
+unit = "%"
+
+[[param]]
+key = "mix.r.b"
+type = "int"
+min = -50
+max = 50
+default = 0
+label = "R from B"
+unit = "%"
+
+[[param]]
+key = "mix.g.r"
+type = "int"
+min = -50
+max = 50
+default = 0
+label = "G from R"
+unit = "%"
+
+[[param]]
+key = "mix.g.b"
+type = "int"
+min = -50
+max = 50
+default = 0
+label = "G from B"
+unit = "%"
+
+[[param]]
+key = "mix.b.r"
+type = "int"
+min = -50
+max = 50
+default = 0
+label = "B from R"
+unit = "%"
+
+[[param]]
+key = "mix.b.g"
+type = "int"
+min = -50
+max = 50
+default = 0
+label = "B from G"
+unit = "%"
+
+[[param]]
+key = "saturation"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Saturation"
+unit = "step"
+track = ["#555558", "#4fb3c8"]
+muted_by = "colour.mono"
+
+[[param]]
+key = "cb"
+type = "int"
+min = -5
+max = 5
+default = 0
+label = "Cb"
+unit = "step"
+track = ["#c9a840", "#4a7ad6"]
+muted_by = "colour.mono"
+
+[[param]]
+key = "cr"
+type = "int"
+min = -5
+max = 5
+default = 0
+label = "Cr"
+unit = "step"
+track = ["#3cb8b0", "#d64a58"]
+muted_by = "colour.mono"
+
+[[param]]
+key = "mono"
+type = "bool"
+default = false
+label = "Monochrome"

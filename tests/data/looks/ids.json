@@ -1,0 +1,22 @@
+{
+  "status": "ok",
+  "looks": [
+    {"id": "same", "name": "First", "params": {}},
+    {"id": "twice", "name": "Twice again", "params": {}}
+  ],
+  "diags": [
+    {"line": 8, "look": 1, "code": "dup-id"},
+    {"line": 15, "look": 2, "code": "dup-key"},
+    {"line": 16, "look": 2, "code": "dup-key"},
+    {"line": 19, "look": 3, "code": "bad-id"},
+    {"line": 23, "look": 4, "code": "bad-id"},
+    {"line": 28, "look": 5, "code": "bad-name"},
+    {"line": 32, "look": 6, "code": "bad-name"},
+    {"line": 36, "look": 7, "code": "bad-name"},
+    {"line": 38, "look": 8, "code": "no-id"},
+    {"line": 41, "look": 9, "code": "no-name"},
+    {"line": 44, "look": 10, "code": "no-id"},
+    {"line": 44, "look": 10, "code": "no-name"},
+    {"line": 47, "look": 11, "code": "dup-id"}
+  ]
+}

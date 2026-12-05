@@ -1,0 +1,12 @@
+fenykl-looks 1
+[look]
+id=new-icon
+name=New icon
+icon=sepia
+tone.shadows=+1
+
+[look]
+id=empty-icon
+name=Empty icon
+icon=
+end

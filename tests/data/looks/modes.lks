@@ -1,0 +1,20 @@
+fenykl-looks 1
+# mode=normal is kept; a mode this reader does not know rejects its look, unlike other enums.
+
+[look]
+id=plain
+name=Plain
+mode=normal
+tone.shadows=+1
+
+[look]
+id=future
+name=Future
+mode=pixelize
+tone.shadows=+2
+
+[look]
+id=after
+name=After
+icon=sepia
+end

@@ -1,0 +1,52 @@
+fenykl-looks 1
+
+[look]
+id=look-00
+name=Look 0
+
+[look]
+id=look-01
+name=Look 1
+tone.shadows=+99
+
+[look]
+id=look-02
+name=Look 2
+
+[look]
+id=look-03
+name=Look 3
+
+[look]
+id=look-04
+name=Look 4
+
+[look]
+id=look-05
+name=Look 5
+
+[look]
+id=look-06
+name=Look 6
+
+[look]
+id=look-07
+name=Look 7
+
+[look]
+id=look-08
+name=Look 8
+
+[look]
+id=look-09
+name=Look 9
+
+[look]
+id=look-10
+name=Look 10
+
+[look]
+id=look-11
+name=Look 11
+
+end

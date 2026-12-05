@@ -1,0 +1,18 @@
+{
+  "status": "ok",
+  "looks": [
+    {"id": "exact", "name": "Exact", "params": {"tone.shadows": 3, "tone.highlights": -2}},
+    {"id": "last", "name": "Last", "params": {}}
+  ],
+  "diags": [
+    {"line": 3, "look": -1, "code": "outside-look"},
+    {"line": 10, "look": 0, "code": "unknown-value"},
+    {"line": 11, "look": 0, "code": "unknown-effect"},
+    {"line": 12, "look": 0, "code": "unknown-key"},
+    {"line": 16, "look": 1, "code": "bad-name"},
+    {"line": 21, "look": 2, "code": "bad-value"},
+    {"line": 22, "look": 2, "code": "bad-line"},
+    {"line": 24, "look": -1, "code": "unknown-section"},
+    {"line": 33, "look": -1, "code": "after-end"}
+  ]
+}

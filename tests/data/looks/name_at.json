@@ -1,0 +1,10 @@
+{
+  "status": "ok",
+  "looks": [
+    {"id": "plain", "name": "Plain #1", "params": {}}
+  ],
+  "diags": [
+    {"line": 5, "look": 0, "code": "bad-name"},
+    {"line": 9, "look": 1, "code": "bad-name"}
+  ]
+}

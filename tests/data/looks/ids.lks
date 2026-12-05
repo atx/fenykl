@@ -1,0 +1,53 @@
+fenykl-looks 1
+
+[look]
+id=same
+name=First
+
+[look]
+id=same
+name=Second
+
+[look]
+id=twice
+name=Twice
+tone.shadows=+1
+tone.shadows=+2
+id=twice
+
+[look]
+id=Upper
+name=Bad id
+
+[look]
+id=sixteen-chars-xx
+name=Long id
+
+[look]
+id=long-name
+name=Sixteen chars xx
+
+[look]
+id=non-ascii
+name=Café
+
+[look]
+id=empty-name
+name=
+
+[look]
+name=No id
+
+[look]
+id=no-name
+
+[look]
+
+[look]
+id=same
+name=Third
+
+[look]
+id=twice
+name=Twice again
+end

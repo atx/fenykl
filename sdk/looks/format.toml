@@ -1,0 +1,119 @@
+# FENYKL.LKS, the looks file (sdk/docs/looks.md). The generator (`python3 -m fenykl.looks gen`)
+# turns this file and effects/*.toml into sdk/include/looks_schema.h, sdk/lib/looks_schema.c and
+# web/src/lib/gen/schema.ts.
+
+magic = "fenykl-looks"
+version = 1
+end = "end"
+path = 'C:\FENYKL.LKS'
+file_max = 32768        # bytes; a longer file is rejected
+looks_max = 10          # looks kept, a parser constant, not part of the file
+id_max = 15
+name_max = 15
+# Longest line the camera parser buffers, without leading and trailing blanks; longer lines are
+# over-long (sdk/docs/looks.md 1). Must hold the longest legal key=value line.
+line_max = 64
+# Effect order: the order of the parameter structs and of the keys in the canonical text.
+effects = ["look", "tone", "colour", "sixaxis"]
+
+# Diagnostics, by code. scope: "file" rejects the file, "look" rejects (or skips) one look,
+# "line" skips one line.
+[[diag]]
+code = "too-big"
+scope = "file"
+text = "the file is longer than file_max bytes"
+
+[[diag]]
+code = "no-header"
+scope = "file"
+text = "the first line is not the magic and a version"
+
+[[diag]]
+code = "bad-version"
+scope = "file"
+text = "the version is not one this reader knows"
+
+[[diag]]
+code = "no-end"
+scope = "file"
+text = "no end line: the file is truncated"
+
+[[diag]]
+code = "bad-line"
+scope = "look"
+text = "a line in a look is neither a comment nor key=value with a key"
+
+[[diag]]
+code = "bad-value"
+scope = "look"
+text = "a known key has a value that does not parse or is out of range"
+
+[[diag]]
+code = "dup-key"
+scope = "look"
+text = "a key appears twice in one look"
+
+[[diag]]
+code = "bad-id"
+scope = "look"
+text = "the id is not 1..id_max characters of a-z, 0-9 and -"
+
+[[diag]]
+code = "no-id"
+scope = "look"
+text = "the look has no id"
+
+[[diag]]
+code = "dup-id"
+scope = "look"
+text = "an earlier look that was kept has the same id"
+
+[[diag]]
+code = "bad-name"
+scope = "look"
+text = "the name is not 1..name_max printable ASCII characters other than @"
+
+[[diag]]
+code = "no-name"
+scope = "look"
+text = "the look has no name"
+
+[[diag]]
+code = "unknown-mode"
+scope = "look"
+text = "a mode this reader does not know: the look is skipped"
+
+[[diag]]
+code = "too-many"
+scope = "look"
+text = "the reader already holds its maximum number of looks: this one is skipped"
+
+[[diag]]
+code = "unknown-key"
+scope = "line"
+text = "a key of a known effect that this reader does not know"
+
+[[diag]]
+code = "unknown-value"
+scope = "line"
+text = "an enum key with a name this reader does not know: the key keeps its default"
+
+[[diag]]
+code = "unknown-effect"
+scope = "line"
+text = "a key of an effect that this reader does not know"
+
+[[diag]]
+code = "unknown-section"
+scope = "line"
+text = "a section other than [look]: its lines are skipped"
+
+[[diag]]
+code = "outside-look"
+scope = "line"
+text = "a line before the first section"
+
+[[diag]]
+code = "after-end"
+scope = "line"
+text = "text after the end line (reported once)"

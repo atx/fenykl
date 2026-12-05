@@ -1,0 +1,28 @@
+fenykl-looks 1
+
+[look]
+id=range
+name=Out of range
+tone.shadows=+8
+
+[look]
+id=good
+name=Good one
+tone.shadows=-7
+
+[look]
+id=junk
+name=Junk values
+tone.whites=3.5
+icon=sepia
+colour.mono=yes
+sharpness=
+colour.tint=+00010
+just some words
+=5
+
+[look]
+id=sign
+name=Sign only
+tone.contrast=-
+end

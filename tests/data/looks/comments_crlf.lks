@@ -1,0 +1,21 @@
+﻿fenykl-looks   1
+; written by hand
+
+  [ look ]  
+# the id is kept on rename
+	id = velvia	
+name =  Velvia 50  
+colour.saturation=+10
+colour.saturation_note_is_not_a_key_here_but_a_comment=1
+sixaxis.g.hue=-0
+tone.blacks=0007
+icon=custom
+colour.mono=off
+
+[look]
+id=x
+name=x
+tone.midtones=-7
+end
+
+# trailing comment after end

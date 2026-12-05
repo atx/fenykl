@@ -1,0 +1,11 @@
+fenykl-looks 1
+
+[look]
+id=portra
+name=Portra 400
+icon=portrait
+tone.shadows=+3
+tone.highlights=-2
+colour.warmth=+2
+colour.mix.r.g=+12
+colour.mix.b.r=-
