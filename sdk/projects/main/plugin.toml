@@ -24,7 +24,7 @@ sources = ["act_shot.c"]
 
 # The R/B swap: no hook, the colour-matrix bases repointed to swapped copies.
 [capabilities.wb_base]
-sources = ["main_rbswap_wb.c", "main_rbswap_base.c"]
+sources = ["main_rbswap_wb.c", "main_cmx.c", "main_cmx_base.c"]
 
 # The pixel-art Picture Modes (docs/pixelart.md): three Picture Mode entries, their stills
 # pixelized on the developed YC by DSP kernels (pmode, dsp: opt-in libraries; still: the hook),
@@ -38,6 +38,12 @@ sources = ["main_pixel.c", "main_pixel_still.c", "main_pixel_cpu.c", "main_pixel
 [capabilities.lvfx]
 
 [capabilities.still]
+
+# Custom looks (docs/looks.md): one Picture Mode row per look of C:\FENYKL.LKS (looks: opt-in
+# library, the parser and compiler; the rows are pmode entries) and the look's effects while its
+# row is current (where the body has look_tables).
+[capabilities.looks]
+sources = ["main_looks.c", "main_looks_apply.c", "main_looks_wb.c", "main_looks_frag.S"]
 
 # The DSP kernels' packed headers, generated at build time (docs/pixelart.md).
 [generate.pixelart]

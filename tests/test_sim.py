@@ -19,11 +19,12 @@ firmware functions placed at their real firmware addresses. Every C test program
 - main_fmeter: the main plugin's focus meter (sdk/projects/main/main_fmeter.c): area choice
   (single target, centre fallback, all-target maximum), the fixed-point log2, the absolute scale's
   cell boundaries and the half-height pattern offset, the peak cell, the hold, MF.
-- main_rbswap_base: the main plugin's E-M10 II R/B swap registry work
-  (sdk/projects/main/main_rbswap_base.c) on a fake property registry: first store under the
-  interrupt mask, no store while the copy holds, a rebuilt registry, a stock changed in place, a slot
-  moved to the override table (also one holding the copy), invalid objects and entries refused, the
-  restore.
+- main_cmx_base: the main plugin's E-M10 II colour-matrix base registry work
+  (sdk/projects/main/main_cmx_base.c) with the R/B swap's transform on a fake property registry:
+  first store under the interrupt mask, no store while the copy holds, a rebuilt registry, a stock
+  changed in place, a slot moved to the override table (also one holding the copy), invalid objects
+  and entries refused, the restore, and a transform change as one store between the two copy
+  sets.
 - afc_sm: the contrast client's attach/detach state machine (sdk/lib/afc_sm.c): boot delay, settle
   and cooldown, the stop on a gate, the callback's stop, a stop pending while live view is off, and
   every error path ending passive.
@@ -131,11 +132,11 @@ PROGRAMS = {
         "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],
         "target": EM10II,
     },
-    "main_rbswap_base": {
+    "main_cmx_base": {
         "sources": [
-            SIM / "main" / "test_main_rbswap_base.c",
-            PROJECTS / "main" / "main_rbswap_base.c",
-            SIM / "main" / "rbswap_fw.S",
+            SIM / "main" / "test_main_cmx_base.c",
+            PROJECTS / "main" / "main_cmx_base.c",
+            SIM / "main" / "cmx_fw.S",
             SIM / "hooks_em10ii" / "sim_start.S",
         ],
         "memory": [EM10II_DRAM, region("0x6eb00000,0x10000")],

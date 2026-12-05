@@ -107,6 +107,28 @@ static inline void main_pixel_set_level(unsigned int level)
 }
 #endif
 
+/* Custom looks (main_looks.c): one Picture Mode row per look of C:\FENYKL.LKS. Plugin task;
+   main_looks_start after fenykl_cfg_init and before the Picture Mode library's start. */
+#define MAIN_LOOKS (FENYKL_HAS_LOOKS && FENYKL_HAS_PMODE)
+#if MAIN_LOOKS
+void main_looks_start(void);
+void main_looks_status(void);
+void main_looks_set_level(unsigned int level);
+#else
+static inline void main_looks_start(void)
+{
+}
+
+static inline void main_looks_status(void)
+{
+}
+
+static inline void main_looks_set_level(unsigned int level)
+{
+	(void)level;
+}
+#endif
+
 /* The "Image" page of the R/B swap option (main_rbswap.c). */
 #if FENYKL_HAS_WB_BASE
 extern const struct fenykl_cfg_group main_grp_image;

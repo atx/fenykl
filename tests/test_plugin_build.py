@@ -245,7 +245,7 @@ def test_fw_sprintf_with_eight_variadic_words_builds(tmp_path):
 # ---- capability tables and the shared main plugin ----
 
 MAIN_DIR = sdk.SDK / "projects" / "main"
-BODY_CAPABILITIES = ("afc", "lens", "batt", "shot", "wb_base")
+BODY_CAPABILITIES = ("afc", "lens", "batt", "shot", "wb_base", "look_tables")
 
 
 def test_main_names_no_firmware_symbol():
@@ -347,7 +347,7 @@ def test_main_links_the_focus_meter_contrast_client_precap_and_rb_swap_for_the_e
         "feat_precap",
         "fenykl_cb_seq_frame_done_cb_precap_frame_done",
         "fenykl_cfg_main_rbswap_on",
-        "main_rbswap_base_assert",
+        "main_cmx_base_assert",
     ):
         assert f" {name}\n" in symbols
 
@@ -377,9 +377,9 @@ def test_main_links_the_lens_features_and_the_button_function_for_the_em10ii(tmp
 
 
 @needs_toolchain
-def test_main_links_the_pixel_picture_modes_for_the_em10ii(tmp_path):
+def test_main_links_the_pixel_picture_modes_and_look_rows_for_the_em10ii(tmp_path):
     """The pixel-art Picture Modes: the opt-in pmode, dsp and lvfx libraries, the still hook and the
-    live-view preview in the live-view DSP stage."""
+    live-view preview in the live-view DSP stage; the look rows with the opt-in looks parser."""
     plugin.build(MAIN_DIR, tmp_path, EM10II)
     symbols = (tmp_path / "plugin.map").read_text()
     for name in (
@@ -392,6 +392,9 @@ def test_main_links_the_pixel_picture_modes_for_the_em10ii(tmp_path):
         "mpxlv_tick",
         "fenykl_lvc1_arm",
         "fenykl_lvfx_gate",
+        "main_looks_start",
+        "fenykl_looks_feed",
+        "fenykl_cfg_main_looks_on",
     ):
         assert f" {name}\n" in symbols
 
@@ -417,6 +420,7 @@ def test_main_builds_without_the_body_capabilities(tmp_path):
         "act_shot",
         "fenykl_fnfunc_install",
         "main_rbswap_on",
+        "main_cmx_base_assert",
     ):
         assert f" {name}\n" not in symbols
 
