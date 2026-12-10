@@ -1,12 +1,15 @@
 /*
  * main: the polished daily-use plugin. Starts logging, configuration, the settings tab
  * (sdk/lib/ui.c) and the HUD library, and runs every feature's tick, the Button Function entry
- * (main_fn.c), the R/B swap's task side (main_rbswap*.c) and the pixel-art Picture Modes
- * (main_pixel*.c) from one task loop. Log:
- * C:\FENYKL.LOG; options: C:\FENYKL.CF0/CF1. A target without the hud capability gets no HUD
- * (MAIN_HUD), one without the fnfunc capability no Button Function entry.
+ * (main_fn.c), the R/B swap's task side (main_rbswap*.c) and the colour-matrix bases' owner
+ * (main_cmx*.c), the pixel-art Picture Modes (main_pixel*.c) and the custom look rows
+ * (main_looks.c) from one task loop. Log: C:\FENYKL.LOG; options: C:\FENYKL.CF0/CF1. A target
+ * without the hud capability gets no HUD (MAIN_HUD), one without the fnfunc capability no Button
+ * Function entry.
  */
 #include "main.h"
+#include "main_cmx.h"
+#include "main_looks.h"
 #include "main_rbswap.h"
 #if FENYKL_HAS_AFC
 #include <afc.h>
@@ -15,6 +18,11 @@
 #include <ui.h>
 #ifdef FENYKL_HAS_DEVMON
 #include <devmon.h>
+#endif
+
+/* main_pixel_start starts the Picture Mode library, which closes the adds of the look rows. */
+#if MAIN_LOOKS && !MAIN_PIXEL
+#error "the look rows need the Picture Mode start in main_pixel_start"
 #endif
 
 #define MAIN_GUI_WAIT_TICKS (60000u / MAIN_TICK_MS)	/* for the GUI and its language font */
@@ -79,6 +87,7 @@ static void main_log_apply(const struct fenykl_cfg_opt *o, int32_t old)
 	main_fn_set_level(level);
 	main_rbswap_set_level(level);
 	main_pixel_set_level(level);
+	main_looks_set_level(level);
 	if (o)
 		fenykl_log_info(&main_log, "log level %s (was %s)", main_log_names[main_log_level],
 				main_log_names[old]);
@@ -263,8 +272,9 @@ static void main_status(const struct fenykl_hud_stats *hs)
 		if (main_st.started[i])
 			main_feats[i]->status();
 	main_fn_status();
-	main_rbswap_status();
+	main_cmx_status();
 	main_pixel_status();
+	main_looks_status();
 }
 
 void plugin_main(uint32_t load_base, uint32_t image_size)
@@ -276,6 +286,7 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 	fenykl_log_info(&main_log, "main, load %08x size %x, log init %d", load_base,
 			image_size, r);
 	main_start_cfg();
+	main_looks_start();
 	main_pixel_start();
 #if FENYKL_HAS_WB_BASE
 	main_rbswap_start();
@@ -303,6 +314,8 @@ void plugin_main(uint32_t load_base, uint32_t image_size)
 		main_fn_tick();
 		main_pixel_lv_tick();
 		main_rbswap_tick();
+		main_looks_apply_tick();
+		main_cmx_tick();
 		if (slow) {
 			fenykl_ui_tick();
 			main_pixel_tick();

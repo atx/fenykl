@@ -1,4 +1,4 @@
-/* The E-M10 II interrupt masking main_rbswap_base.c uses (fenykl_irq_save/restore), as mocks at the
+/* The E-M10 II interrupt masking main_cmx_base.c uses (fenykl_irq_save/restore), as mocks at the
    real addresses with the jmp trick: sim_masked counts the masks, sim_psw records the restore. */
 	.macro	MOCK name
 	.section .fw.\name,"ax"

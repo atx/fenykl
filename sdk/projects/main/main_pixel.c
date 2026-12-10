@@ -15,7 +15,7 @@
 
 #define MPX_QUEUE_MS 200u	/* a job may wait this long behind other DSP jobs before EWEDGE */
 
-/* Natural's icon and tone curve. */
+/* Natural's icon. */
 static FENYKL_PMODE(mpx_pm_crisp, "pixel.crisp", "Pixel Crisp", 0x16);
 static FENYKL_PMODE(mpx_pm_arcade32, "pixel.arcade32", "Arcade-32", 0x17);
 static FENYKL_PMODE(mpx_pm_handheld4, "pixel.handheld4", "Handheld-4", 0x18);
