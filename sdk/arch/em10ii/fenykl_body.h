@@ -370,9 +370,8 @@ static inline void fenykl_wb_lv_matrix(int16_t *m)
 #define FENYKL_FRAMES_PITCH 0u
 #define FENYKL_FRAMES_H 0u
 #define FENYKL_FRAMES_PAL 0u
-/* 16-row strips in .bss; the snapshot in PRIM block 0 */
+/* the snapshot in PRIM block 0, then the 16-row strip */
 #define FENYKL_SHOT_STRIP_ROWS 16u
-#define FENYKL_SHOT_STRIP_LENT 0
 #define FENYKL_SHOT_REGS {						\
 	{ "disp_device", FW_DISP_DEVICE, 4 },				\
 	{ "disp_state", FW_DISP_STATE, 1 },				\

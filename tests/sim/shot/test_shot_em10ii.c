@@ -10,7 +10,7 @@
          start, or aborting a held shot; an output change not aborting, or refusing a start; a
          free-count rule
      16  layout: the LCD and EVF snapshots are not LV + three 8-bpp layers within PRIM block 0,
-         or a strip is not 16 file rows */
+         or a strip is not 16 file rows after the snapshot */
 #include <stddef.h>
 #include "../../../sdk/lib/shot_int.h"
 
@@ -180,11 +180,11 @@ static uint32_t t_layout(void)
 
 	fenykl_shot_layout(&lcd, &lay);
 	if (lay.lv_row != 1440 || lay.osd[0] != 691200 || lay.osd_row[1] != 720 ||
-	    lay.snap != 1728000 || lay.bytes != lay.snap || lay.strip != 3 * 720 * 16)
+	    lay.snap != 1728000 || lay.strip != 3 * 720 * 16 || lay.bytes != lay.snap + lay.strip)
 		return 16;
 	fenykl_shot_layout(&evf, &lay);
 	if (lay.lv_row != 2048 || lay.osd[0] != 1572864 || lay.osd_row[2] != 640 ||
-	    lay.snap != 2494464 || lay.bytes > T_PRIM_BLOCK)
+	    lay.snap != 2494464 || lay.bytes != lay.snap + lay.strip || lay.bytes > T_PRIM_BLOCK)
 		return 16;
 	return lay.strip == 3 * T_EVF_W * FENYKL_SHOT_STRIP_ROWS && FENYKL_SHOT_STRIP_ROWS == 16 ?
 	       0 : 16;
