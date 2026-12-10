@@ -20,6 +20,9 @@
 #define FCFG_READ_NOFILE (-1)		/* fcfg_read: the file cannot be opened */
 #define FCFG_READ_EIO (-2)		/* fcfg_read: rpc_fread failed */
 
+/* Full carried lines leave half the file to the build's own options. */
+_Static_assert(FENYKL_CFG_RAW <= FENYKL_CFG_BUF / 2, "carried lines crowd out the options");
+
 struct fcfg_state {
 	bool ready;			/* init done, declarations good */
 	bool decl_bad;
