@@ -1,0 +1,13 @@
+fenykl-looks 1
+# Black and white, low contrast with lifted blacks.
+
+[look]
+id=soft-mono
+name=Soft Mono
+icon=monotone
+tone.blacks=+2
+tone.midtones=+1
+tone.contrast=-2
+colour.mono=on
+
+end

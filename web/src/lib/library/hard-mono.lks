@@ -1,0 +1,15 @@
+fenykl-looks 1
+# Black and white with deep blacks and hard contrast; reds and oranges print lighter and blue skies darker, as through an orange filter.
+
+[look]
+id=hard-mono
+name=Hard Mono
+icon=monotone
+tone.blacks=-2
+tone.shadows=-1
+tone.contrast=+4
+colour.mix.g.r=+15
+colour.mix.g.b=-15
+colour.mono=on
+
+end

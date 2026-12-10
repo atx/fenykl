@@ -1,0 +1,13 @@
+fenykl-looks 1
+# Silvery: hard contrast with most of the colour taken out.
+
+[look]
+id=bleach-bypass
+name=Skip Bleach
+icon=muted
+tone.blacks=-1
+tone.highlights=+1
+tone.contrast=+4
+colour.saturation=-5
+
+end

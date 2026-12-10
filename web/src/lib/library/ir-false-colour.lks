@@ -1,0 +1,30 @@
+fenykl-looks 1
+# Infrared false colour: red from green and blue, blue from red and green; scarlet foliage, neutral whites.
+
+[look]
+id=ir-false-colour
+name=IR Colour
+icon=custom
+tone.blacks=-1
+tone.shadows=-1
+tone.contrast=+2
+colour.warmth=+2
+colour.mix.r.g=+50
+colour.mix.r.b=+50
+colour.mix.g.r=+35
+colour.mix.g.b=-42
+colour.mix.b.r=+50
+colour.mix.b.g=+50
+colour.saturation=+10
+colour.cr=+4
+sixaxis.r.hue=+9
+sixaxis.r.sat=+10
+sixaxis.y.hue=-10
+sixaxis.y.sat=+4
+sixaxis.g.sat=-7
+sixaxis.c.sat=-10
+sixaxis.b.sat=+5
+sixaxis.m.hue=+10
+sixaxis.m.sat=+4
+
+end

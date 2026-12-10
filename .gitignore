@@ -12,3 +12,5 @@ out/
 # toolchain/build.sh installs here by default
 toolchain/install/*
 !toolchain/install/.gitkeep
+web/node_modules/
+web/dist/
