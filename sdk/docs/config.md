@@ -84,12 +84,12 @@ crc=8A7B3C1D
   dropped silently). The limit must hold every line on the card that the loading build does not
   know: at worst all option lines of another build plus lines left by earlier dev builds. A line
   takes at most 28 B for a bool, 36 B for an int and 48 B for an enum (23-byte names and enum
-  value names); typical lines take about 20 B (the 12 options of the main build with the dev
-  monitor take at most 232 B). 2 KiB holds about 100 typical lines, or 42 of the longest. Full
-  carried lines leave 2006 B to the build's own options: 4095 B, the largest file, less 2048 B of
-  carried lines, the longest header (28 B) and the CRC line (13 B) (`FENYKL_CFG_RAW` at most half
-  of `FENYKL_CFG_BUF`, checked at compile time). Builds from before the 2 KiB limit carry only 1 KiB
-  and refuse to save a file whose lines they do not know exceed it.
+  value names); typical lines take about 20 B (the 41 options of the main build with the dev
+  monitor and custom looks take at most 862 B). 2 KiB holds about 100 typical lines, or 42 of the
+  longest. Full carried lines leave 2006 B to the build's own options: 4095 B, the largest file,
+  less 2048 B of carried lines, the longest header (28 B) and the CRC line (13 B)
+  (`FENYKL_CFG_RAW` at most half of `FENYKL_CFG_BUF`, checked at compile time). Builds from before
+  the 2 KiB limit carry only 1 KiB and refuse to save a file whose lines they do not know exceed it.
 - **Save** (saver task `FENYKL_CFG_SAVE_MS` = 2 s after the last change, or `fenykl_cfg_save`):
   format all options (except those with a carried line) plus the carried lines with `seq + 1` into
   the buffer, `rpc_fremove` the *other* slot, `rpc_fopen(.., "w")`, one `rpc_fwrite`,
@@ -106,6 +106,10 @@ crc=8A7B3C1D
   saver loads at the first open gate, and options set meanwhile keep their RAM value. Once a USB
   cable was seen the gate stays closed until power-off (README, card gate): changes made after
   that, or still unsaved then, are lost at power-off.
+  `fenykl_cfg_get_stats` reports `loaded` once the slots were read (at init or by that late load,
+  with or without a valid file): a module that must not let its own `fenykl_cfg_set` beat a file
+  still to come (the RAM value wins for an option set before the late load) checks it first, as
+  the Picture Mode library's sub-settings do.
 - **Import:** `C:\FENYKL.CFG` (plain `name=value` lines, no header or CRC, `\r\n` allowed) is read
   after the slots and applied with the same parser (unknown names are carried as in a slot), marks
   the config dirty and is deleted after the next completed save. One of 4 KiB or more, or one whose

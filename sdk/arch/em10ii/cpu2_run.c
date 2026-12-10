@@ -7,21 +7,6 @@
 
 FENYKL_SHARED struct fenykl_cpu2_answer fc2_sh;
 
-/* PSW.IE off on the executing core, as irq_disable_all 0x6006D517 (with its nop); PSW back as
-   irq_mask_restore 0x6006D540 (two nops). */
-static inline uint32_t fc2_irq_off(void)
-{
-	uint32_t psw;
-
-	__asm__ volatile("mov psw,%0\n\tand 0xf7ff,psw\n\tnop" : "=d"(psw) : : "memory");
-	return psw;
-}
-
-static inline void fc2_irq_restore(uint32_t psw)
-{
-	__asm__ volatile("mov %0,psw\n\tnop\n\tnop" : : "d"(psw) : "memory");
-}
-
 static void fc2_run(void *arg)
 {
 	volatile struct fenykl_cpu2_answer *a = fc2_shp();

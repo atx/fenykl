@@ -141,6 +141,8 @@ struct fenykl_cfg_stats {
 	int32_t last_remove;		/* rpc_fremove result of the last save */
 	uint32_t last_bytes;		/* bytes of the last completed save */
 	uint32_t gate_holds;		/* saves or loads held by a closed card gate */
+	bool loaded;			/* the slots were read (at init, or late by the saver task), even if
+					   none was valid: the values are the file's, not only the defaults */
 };
 
 void fenykl_cfg_get_stats(struct fenykl_cfg_stats *out);

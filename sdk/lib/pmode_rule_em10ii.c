@@ -21,11 +21,16 @@
  * reader loads it twice (a test for 0, then `calls`).
  *
  * The SCP strip's three tables get one cell per entry (its icon mode's two icons, a kind-5 inline
- * title); the Live Control icon's jump-table word of each entry's value gets its icon mode's case
- * label; wrappers of the live-view indicator's icon callback, the full SCP viewer's cell and header
- * callbacks and the SCP panel's two methods add what the stock code finds nothing for with an entry
- * current (sdk/docs/pmode.md section 3). Pointers go in before counts; the slot words go in last
- * and come out first.
+ * title); the Live Control icon's jump-table word of each hole entry's value gets its icon mode's
+ * case label. The switch is bounded at 0x1B in code, so with a value past it the switch gets a
+ * longer copy of the table (every entry's word its icon mode's case label, the free values the
+ * `ret` case) through its pointer immediate, then the bound 0x25: two code patches, checked and
+ * applied only then, after the data words (the pointer, then the bound) and removed first (the
+ * bound, then the pointer; a bound that stays keeps the pointer on the copy). Wrappers of the
+ * live-view indicator's icon callback, the full SCP viewer's cell and header callbacks and the
+ * SCP panel's two methods add what the stock code finds nothing for with an entry current
+ * (sdk/docs/pmode.md section 3). Pointers go in before counts; the slot words go in last and come
+ * out first.
  */
 #include "pmode_int.h"
 
@@ -42,6 +47,9 @@
 #define FPS_NTAB 3u
 
 #define FPI_RET 0x6097F925u	/* `ret [d2],16`: the holes' case, no image written */
+#define FPI_COPY (FENYKL_PMODE_LOOK_MAX + 1u)	/* words of the jump table copy */
+#define FPI_CMP 0xA0u		/* `cmp imm8,d0`, then the bound */
+#define FPI_BOUND_STOCK 0x1Bu
 #define FPI_ADJ 0xFFFFFFFFu	/* the slot's partner word: a non-virtual call */
 #define FPI_TABLES_BYTES 0x170u	/* data.pmode_lv_images and _indexes */
 #define FPI_TABLES_FNV 0x5073CE00u
@@ -78,14 +86,18 @@ struct fpr_shared {
 
 struct fps_shared {
 	uint32_t tab[FPS_NTAB][FPM_STOCK + FENYKL_PMODE_MAX][3];
+	uint32_t lc[FPI_COPY];	/* the Live Control icon's jump table, read by the switch */
 };
 
 struct fpr_state {
 	unsigned int n;			/* entries in the copies */
 	unsigned int rule_words;	/* of the two rule words swapped */
 	unsigned int scp_words;
-	unsigned int lv_words;		/* of the entries' jump-table words swapped */
+	unsigned int lv_words;		/* of the hole entries' jump-table words swapped */
+	unsigned int lv_n;		/* hole entries */
 	uint32_t lv_value[FENYKL_PMODE_MAX], lv_label[FENYKL_PMODE_MAX];
+	bool lc_code;			/* an entry past the stock bound: the code patches */
+	unsigned int lc_words;		/* of the pointer and the bound patched */
 	uint16_t lv_image[FENYKL_PMODE_ICONS];	/* by icon, from the stock tables */
 	uint8_t lv_index[FENYKL_PMODE_ICONS];
 	uint16_t scp_lang[FENYKL_PMODE_ICONS];	/* by icon, from the stock table */
@@ -329,6 +341,43 @@ static bool fps_check_tables(void)
 	return true;
 }
 
+/* The switch's pointer immediate and bound, read as the CPU fetches them. */
+static uint32_t fpi_table_ptr(void)
+{
+	return fenykl_rd32((uint32_t)FENYKL_UNCACHED(FW_PMODE_LC_ICON_TABLE));
+}
+
+static uint32_t fpi_bound(void)
+{
+	uint32_t a = (uint32_t)FENYKL_UNCACHED(FW_PMODE_LC_ICON_BOUND);
+
+	return fenykl_rd8(a) | fenykl_rd8(a + 1u) << 8;
+}
+
+/* An entry past the stock bound: the switch's code gets patched. */
+static bool fpi_lc_code(const struct fenykl_pmode *const *l, unsigned int n)
+{
+	for (unsigned int e = 0; e < n; e++)
+		if (l[e]->value >= FPM_LV_CASES)
+			return true;
+	return false;
+}
+
+int fpm_lc_check(const struct fenykl_pmode *const *l, unsigned int n)
+{
+	uint32_t table, bound;
+
+	if (!fpi_lc_code(l, n))
+		return 0;
+	table = fpi_table_ptr();
+	bound = fpi_bound();
+	if (table == FW_PMODE_LV_ICON_CASES && bound == (FPI_CMP | FPI_BOUND_STOCK << 8))
+		return 0;
+	fenykl_log_err(&fenykl_pmode_log, "LC icon switch: table %08x, cmp %04x", table, bound);
+	return FPM_ESTOCK;
+}
+
+/* The stock table's 28 words. */
 static bool fpi_check(void)
 {
 	bool ok = true;
@@ -451,14 +500,27 @@ static uint32_t fpi_lookup(uint32_t t, unsigned int n, unsigned int v)
 	return 0;
 }
 
-/* The jump-table words of the n entries: the value's word gets its icon mode's case label. Then
-   each icon's image and index for the viewer callback, from the tables fpi_lv_check pinned, its
-   SCP cell string id and the SCP header labels from the tables fpc_check pinned. */
+/* The jump-table words of the hole entries: the value's word gets its icon mode's case label; with
+   an entry past the stock bound, the table copy (the stock words, the free values' `ret`, each
+   entry's label). Then each icon's image and index for the viewer callback, from the tables
+   fpi_lv_check pinned, its SCP cell string id and the SCP header labels from the tables fpc_check
+   pinned. */
 static void fpi_build(const struct fenykl_pmode *const *l, unsigned int n)
 {
+	volatile struct fps_shared *s = fps_shared();
+
+	fpr.lv_n = 0;
+	fpr.lc_code = fpi_lc_code(l, n);
+	for (unsigned int v = 0; v < FPI_COPY; v++)
+		s->lc[v] = v < FPM_LV_CASES ? fpi_stock[v] : FPI_RET;
 	for (unsigned int e = 0; e < n; e++) {
-		fpr.lv_value[e] = l[e]->value;
-		fpr.lv_label[e] = fpi_stock[fpm_icon_value(l[e]->icon)];
+		uint32_t label = fpi_stock[fpm_icon_value(l[e]->icon)];
+
+		s->lc[l[e]->value] = label;
+		if (l[e]->value >= FPM_LV_CASES)
+			continue;
+		fpr.lv_value[fpr.lv_n] = l[e]->value;
+		fpr.lv_label[fpr.lv_n++] = label;
 	}
 	for (unsigned int i = 0; i < FENYKL_PMODE_ICONS; i++) {
 		unsigned int v = fpm_icon_value(i);
@@ -622,6 +684,20 @@ static uint32_t fpi_addr(unsigned int e)
 	return FW_PMODE_LV_ICON_CASES + 4u * fpr.lv_value[e];
 }
 
+/* The switch's code: step 0 the table pointer, 1 the bound; on (stock -> ours) or off. 0 or a
+   FENYKL_HOOK_E* (that step holds what it held). */
+static int fpi_code(unsigned int step, bool on)
+{
+	const uint8_t stock[2] = { FPI_CMP, FPI_BOUND_STOCK };
+	const uint8_t ours[2] = { FPI_CMP, FENYKL_PMODE_LOOK_MAX };
+	uint32_t copy = (uint32_t)fps_shared()->lc, stock_table = FW_PMODE_LV_ICON_CASES;
+
+	if (!step)
+		return fenykl_code_patch_word(FW_PMODE_LC_ICON_TABLE, on ? stock_table : copy,
+					      on ? copy : stock_table);
+	return fenykl_code_patch(FW_PMODE_LC_ICON_BOUND, on ? stock : ours, on ? ours : stock, 2);
+}
+
 void fpm_scp_remove(void)
 {
 	struct fpc_slot sl[FPC_NSLOTS];
@@ -632,6 +708,17 @@ void fpm_scp_remove(void)
 			continue;
 		fenykl_log_err(&fenykl_pmode_log, "%s remove: %08x holds %08x, not ours: left",
 			       sl[i].name, sl[i].slot->address, fenykl_rd32(sl[i].slot->address));
+	}
+	/* the bound first: a value past 0x1B then returns before it reads the pointer. A bound
+	   that stays keeps the pointer on the copy (valid for the boot), not the 28 stock words. */
+	while (fpr.lc_words) {
+		int r = fpi_code(--fpr.lc_words, false);
+
+		if (!r)
+			continue;
+		fenykl_log_err(&fenykl_pmode_log, "LC icon code %u remove: %d: left%s",
+			       fpr.lc_words, r, fpr.lc_words ? ", the pointer too" : "");
+		fpr.lc_words = 0;
 	}
 	while (fpr.lv_words) {
 		unsigned int e = --fpr.lv_words;
@@ -669,13 +756,24 @@ int fpm_scp_install(const struct fenykl_pmode *const *l, unsigned int n)
 		fpm_scp_remove();
 		return FPM_ESTOCK;
 	}
-	for (; fpr.lv_words < n; fpr.lv_words++) {
+	for (; fpr.lv_words < fpr.lv_n; fpr.lv_words++) {
 		unsigned int e = fpr.lv_words;
 
 		if (fpm_cas(fpi_addr(e), FPI_RET, fpr.lv_label[e]))
 			continue;
 		fenykl_log_err(&fenykl_pmode_log, "LC icon install: %08x holds %08x: rolled back",
 			       fpi_addr(e), fenykl_rd32(fpi_addr(e)));
+		fpm_scp_remove();
+		return FPM_ESTOCK;
+	}
+	/* the copy before the pointer, the pointer before the bound */
+	for (; fpr.lc_code && fpr.lc_words < 2u; fpr.lc_words++) {
+		int r = fpi_code(fpr.lc_words, true);
+
+		if (!r)
+			continue;
+		fenykl_log_err(&fenykl_pmode_log, "LC icon code %u install: %d: rolled back",
+			       fpr.lc_words, r);
 		fpm_scp_remove();
 		return FPM_ESTOCK;
 	}

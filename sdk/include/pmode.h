@@ -1,10 +1,10 @@
 /*
  * Picture Mode entries (sdk/docs/pmode.md): plugin Picture Modes at the end of the camera's stock
- * Picture Mode list, each with its own API value, title, borrowed stock icon and optional tone
- * curve. Modules declare entries at file scope (FENYKL_PMODE); the plugin calls fenykl_pmode_start
- * once and the library's task installs and tracks them. Stock props are stored (those of Natural),
- * so a camera without the plugin boots into Natural. Built for bodies with the pmode capability, linked only into plugins whose
- * plugin.toml has a [capabilities.pmode] table.
+ * Picture Mode list, each with its own API value, title and borrowed stock icon. Modules declare
+ * entries at file scope (FENYKL_PMODE); the plugin calls fenykl_pmode_start once and the library's
+ * task installs and tracks them. Stock props are stored (those of Natural), so a camera without
+ * the plugin boots into Natural. Built for bodies with the pmode capability, linked only into
+ * plugins whose plugin.toml has a [capabilities.pmode] table.
  */
 #ifndef _FENYKL_PMODE_H
 #define _FENYKL_PMODE_H
@@ -14,15 +14,17 @@
 #include <fenykl.h>
 #include "log.h"
 
-/* API values of entries: the holes of the stock enum. */
+/* API values of entries: the holes of the stock enum (pixel art), and ten values past the stock
+   enum (custom looks; the Live Control icon switch's code bound is patched for them). 0x19..0x1B
+   stay unused. */
 #define FENYKL_PMODE_HOLE_MIN 0x16u
 #define FENYKL_PMODE_HOLE_MAX 0x18u
-#define FENYKL_PMODE_MAX 3u		/* entries: one per hole */
+#define FENYKL_PMODE_LOOK_MIN 0x1Cu
+#define FENYKL_PMODE_LOOK_MAX 0x25u
+#define FENYKL_PMODE_MAX 13u		/* entries: one per value */
 
 #define FENYKL_PMODE_ID_MAX 23u		/* characters of an id */
 #define FENYKL_PMODE_TITLE_MAX 15u	/* characters of a title */
-#define FENYKL_PMODE_TONE_N 256u	/* entries of a tone curve */
-#define FENYKL_PMODE_TONE_MAX 0x3FFu	/* the largest tone value */
 
 /* Stock Picture Modes whose icons an entry borrows (SCP cell and strip, live-view indicator). */
 enum fenykl_pmode_icon {
@@ -53,16 +55,17 @@ typedef void (*fenykl_pmode_change_fn)(const struct fenykl_pmode *old,
 struct fenykl_pmode {
 	const char *id;		/* stable identity, persisted (as a hash); ASCII, 1..ID_MAX */
 	const char *title;	/* menu row and SCP strip; ASCII, 1..TITLE_MAX */
-	/* Y tone curve while the entry is current: FENYKL_PMODE_TONE_N output values 0..0x3FF for
-	   the inputs 0..255 (input i stands for i / 255 of full scale), the format of the stock
-	   tables; NULL: Natural's curve */
-	const uint16_t *tone;
 	fenykl_pmode_change_fn on_change;	/* optional */
-	uint8_t value;		/* API value, FENYKL_PMODE_HOLE_MIN..MAX */
+	uint8_t value;		/* API value, a FENYKL_PMODE_HOLE_* or _LOOK_* value */
 	uint8_t icon;		/* enum fenykl_pmode_icon */
+	/* Borrow Natural's sub-settings (Contrast, Sharpness, Saturation, Gradation): while the entry
+	   is current, RIGHT on its row opens Natural's page and the full SCP's four cells draw and
+	   edit. The values are kept per entry by id (a new entry starts at +-0 / Normal); the library
+	   swaps them in right after the delivery's on_change calls return. */
+	bool subs;
 };
 /* the linker script's entry count check (sdk/arch/em10ii/link.ld) */
-_Static_assert(sizeof(struct fenykl_pmode) == 20, "struct fenykl_pmode is 20 bytes");
+_Static_assert(sizeof(struct fenykl_pmode) == 16, "struct fenykl_pmode is 16 bytes");
 
 #define __FENYKL_PMODE_SECTION \
 	__attribute__((section(".fenykl_pmode"), used, aligned(4), no_reorder))
@@ -70,7 +73,7 @@ _Static_assert(sizeof(struct fenykl_pmode) == 20, "struct fenykl_pmode is 20 byt
 /*
  * Declaration at file scope: `const struct fenykl_pmode sym` in .fenykl_pmode (prefix `static` for
  * a file-local entry). Trailing arguments are extra designated initializers, e.g.
- * `.icon = FENYKL_PMODE_ICON_VIVID, .tone = curve, .on_change = fn`.
+ * `.icon = FENYKL_PMODE_ICON_VIVID, .on_change = fn`.
  */
 #define FENYKL_PMODE(sym, nm, ttl, val, ...)						\
 	const struct fenykl_pmode sym __FENYKL_PMODE_SECTION = {			\
@@ -79,23 +82,33 @@ _Static_assert(sizeof(struct fenykl_pmode) == 20, "struct fenykl_pmode is 20 byt
 		       "pmode id empty or too long: " nm);				\
 	_Static_assert(sizeof(ttl) >= 2u && sizeof(ttl) <= FENYKL_PMODE_TITLE_MAX + 1u,	\
 		       "pmode title empty or too long: " nm);				\
-	_Static_assert((val) >= FENYKL_PMODE_HOLE_MIN && (val) <= FENYKL_PMODE_HOLE_MAX,	\
-		       "pmode value outside the holes: " nm)
+	_Static_assert(((val) >= FENYKL_PMODE_HOLE_MIN &&				\
+			(val) <= FENYKL_PMODE_HOLE_MAX) ||				\
+		       ((val) >= FENYKL_PMODE_LOOK_MIN &&				\
+			(val) <= FENYKL_PMODE_LOOK_MAX),				\
+		       "pmode value outside the ranges: " nm)
 
-#define FENYKL_PMODE_EARG (-1)		/* a bad entry: id, title, value, icon, tone value, a
-					   duplicate value or id */
-#define FENYKL_PMODE_EBUSY (-3)		/* a second start */
+#define FENYKL_PMODE_EARG (-1)		/* a bad entry: id, title, value, icon, a duplicate value
+					   or id, or more than FENYKL_PMODE_MAX */
+#define FENYKL_PMODE_EBUSY (-3)		/* add after fenykl_pmode_start, or a second start */
 #define FENYKL_PMODE_ETASK (-4)		/* the library task could not be created */
 
-/* Module "pmode": install, errors, every Picture Mode set, tone patch on/off. */
+/* Module "pmode": install, errors, every Picture Mode set. */
 extern struct fenykl_log_module fenykl_pmode_log;
 
 /*
+ * Adds entry e (caller-owned, unchanged until power-off) to the declared ones. Plugin task, before
+ * fenykl_pmode_start. 0, FENYKL_PMODE_EARG or _EBUSY (once fenykl_pmode_start ran, whatever it
+ * returned); refusals are logged.
+ */
+int fenykl_pmode_add(const struct fenykl_pmode *e) FENYKL_CPU0_ONLY("fenykl_pmode_add");
+/*
  * Checks the declared entries and creates the library task "FYKPM" (priority FENYKL_LIB_TASK_PRIO,
- * 4 KiB stack), which installs the entries once live view is up and the boot has built what the
- * install checks, then tracks them every 100 ms. Plugin task, once, after fenykl_cfg_init. 0,
- * FENYKL_PMODE_EARG (a bad declared entry: nothing will be installed), _EBUSY or _ETASK. A failed
- * install is logged once; current() then stays NULL and the camera stock.
+ * 4 KiB stack), which installs the declared and added entries once live view is up and the boot
+ * has built what the install checks, then tracks them every 100 ms. Plugin task, once, after
+ * fenykl_cfg_init, after the adds. 0, FENYKL_PMODE_EARG (a bad declared entry: nothing will be
+ * installed), _EBUSY or _ETASK. A failed install is logged once; current() then stays NULL and the
+ * camera stock.
  */
 int fenykl_pmode_start(void) FENYKL_CPU0_ONLY("fenykl_pmode_start");
 /*
@@ -113,8 +126,12 @@ struct fenykl_pmode_stats {
 	uint32_t changes;	/* on_change deliveries */
 	unsigned int n;		/* entries installed, 0 before */
 	const struct fenykl_pmode *current;	/* fenykl_pmode_current() */
-	bool tone_on;		/* an entry's tone curve is in the table */
 	bool failed;		/* the install was refused for the boot */
+	int8_t subs;		/* sub-settings: 1 in, 0 no entry asked, -1 refused for the boot,
+				   -2 off (cfg not loaded at the install) */
+	uint32_t subs_swaps;	/* ... swaps of Natural's stores */
+	uint32_t subs_edits;	/* ... stock writes of the stores, +1 per held row write (edits) */
+	uint32_t subs_max_us;	/* ... longest swap */
 };
 
 void fenykl_pmode_get_stats(struct fenykl_pmode_stats *st);

@@ -7,6 +7,7 @@
 #define FENYKL_GUI_ST_LV 0x08u		/* its state while live view is shown */
 #define FENYKL_GUI_SS_MENU 0x11u	/* main menu (SsMenu), the plugin settings tab included */
 #define FENYKL_GUI_SS_PLAY 0x06u	/* playback: camera-seen as 0x06xx */
+#define FENYKL_GUI_SS_EDIT 0x03u	/* edit screens: camera-seen as 0x0302/0x0303 */
 
 /* The registry word holding a property's object: the entry the lookup 0x60076078 reads, the
    override table's while it is in use and its object is non-zero. */
@@ -26,6 +27,12 @@ static inline uint32_t fbody_prop_obj(unsigned int prop)
 	return fenykl_rd32(fbody_prop_slot(prop));
 }
 
+/* A stock mode change runs: usrset_set skips every usrset write. CPU0 (cached, as usrset_set). */
+static inline bool fbody_usrset_locked(void)
+{
+	return fenykl_rd8(FW_USRSET_LOCK) != 0;
+}
+
 static inline uint16_t fenykl_gui_state(void)
 {
 	return (uint16_t)(fenykl_rd8(FW_GUI_SUPER) << 8 | fenykl_rd8(FW_GUI_STATE));
@@ -39,6 +46,11 @@ static inline bool fenykl_gui_live_view(void)
 static inline bool fenykl_gui_playback(void)
 {
 	return FENYKL_GUI_SUPER(fenykl_gui_state()) == FENYKL_GUI_SS_PLAY;
+}
+
+static inline bool fenykl_gui_edit(void)
+{
+	return FENYKL_GUI_SUPER(fenykl_gui_state()) == FENYKL_GUI_SS_EDIT;
 }
 
 static inline bool fenykl_gui_menu(void)
@@ -294,13 +306,14 @@ static inline bool fenykl_cnt_drv_dbg(void)
 }
 #endif
 
-#if FENYKL_HAS_WB_BASE
-#define FENYKL_WB_BASE_N 3u
-#define FENYKL_WB_MAT_N 9u
 /* u8 WB kind: 0 auto, 1 preset, 2 one-touch, 3 custom Kelvin, 4 Underwater (inferred from the
    kind map of 0x604F0F5A and the paired 0/4 branches at 0x60217F0F, 0x6051CC3B) */
 #define FBODY_PROP_WB 0x8121u
 
+#if FENYKL_HAS_WB_BASE
+#define FENYKL_WB_BASE_N 3u
+#define FENYKL_WB_MAT_N 9u
+#define FENYKL_WB_LIGHT_N 52u
 /*
  * 0xAA6A: base of the preset and one-touch light matrices (wb_get_matrix 0x602117D7 at 0x60211815);
  * 0xAA4A: of the other family (0x6021184F) and the sRGB take matrix table (0x60510C29..); 0xAA5A:
@@ -339,10 +352,178 @@ static inline int fenykl_wb_mode(void)
 	return fenykl_dram_ptr(p, 1) ? (int)fenykl_rd8(p) : -1;
 }
 
+static inline uint32_t fenykl_wb_light(unsigned int n)
+{
+	return fbody_prop_obj(fenykl_rd16(FW_WB_LIGHT_IDS + 2u * n));
+}
+
+/* Families of 13: 0 and 1 on base 0, 2 on base 1, 3 on base 2. */
+static inline unsigned int fenykl_wb_light_base(unsigned int n)
+{
+	return n < 26u ? 0u : n / 13u - 1u;
+}
+
 static inline void fenykl_wb_lv_matrix(int16_t *m)
 {
 	for (unsigned int i = 0; i < FENYKL_WB_MAT_N; i++)
 		m[i] = (int16_t)fenykl_rd16(FW_WB_LV_CMX + 2u * i);
+}
+#endif
+
+#if FENYKL_HAS_LOOK_TABLES
+#define FENYKL_LOOK_TONES 7u
+#define FENYKL_LOOK_SHARP_N 11u
+#define FENYKL_LOOK_GAINS_N 11u
+#define FENYKL_LOOK_SX_N 6u
+#define FENYKL_LOOK_SX_KEY 2u
+#define FENYKL_LOOK_SX_TAIL FW_LOOK_SX_TAIL
+#define FENYKL_LOOK_WB_PROPS 2u
+#define FENYKL_LOOK_WB_N 20u
+#define FENYKL_LOOK_WB_ELS 3u
+#define FENYKL_LOOK_WB_CACHE_N 40u
+#define FBODY_PROP_BRACKET 0xD191u	/* u8: picture-mode / ART bracketing, 0 = off */
+#define FBODY_PROP_WB_CACHE 0xDB1u	/* u8 [0]: the setting layer uses look_wb_cache, 0 = not */
+#define FBODY_LOOK_SX_FN 0x604B7D86u	/* Natural's six-axis fn */
+#define FBODY_LOOK_SX_TAIL_W 0x44FAECF1u
+/* The live-view recompute (lv_recompute*.c): MVR handle i < FBODY_LV_HANDLES at mvr_handles
+   + 8 i; a module's ctx and its key. */
+#define FBODY_LV_HANDLES 13u
+#define FBODY_LV_MOD_CTX 0x3410u	/* u32 in the module: its ctx */
+#define FBODY_LV_CTX_SIZE 0x15F8u
+#define FBODY_LV_CTX_KEY 0x15A6u	/* u8 group, u8 type: Natural's 0, 0 */
+#define FBODY_LV_CTX_MODE 0x15A8u	/* s16 mode: Natural's 2 */
+#define FBODY_LV_NATURAL_MODE 2u
+#define FBODY_LV_INVALID 0xFFFFu	/* the ctx init's key and mode */
+/* A post with no answer by then is lost. CPU2's CPUCALL task (priority 51) ran every post within
+   100 ms on the camera (52 of 52, live view right by then), and fenykl_cpu2_call's I-cache clear
+   is given 100 ms; 2 s is 20 times that, since a false loss costs one of the few a boot allows.
+   Far below the timer's 30-bit wrap. */
+#define FBODY_LV_TIMEOUT_US 2000000u
+
+static inline uint32_t fenykl_look_tone(unsigned int s)
+{
+	static const uint32_t a[FENYKL_LOOK_TONES] = {
+		FW_LOOK_TONE_CM2, FW_LOOK_TONE_CM1, FW_LOOK_TONE_C0, FW_LOOK_TONE_CP1,
+		FW_LOOK_TONE_CP2, FW_LOOK_TONE_HK, FW_LOOK_TONE_LK,
+	};
+
+	return a[s];
+}
+
+static inline uint32_t fenykl_look_tone_fnv(unsigned int s)
+{
+	static const uint32_t h[FENYKL_LOOK_TONES] = {
+		0x892FD100u, 0x18D8D9B6u, 0x29555169u, 0x9C55B03Cu, 0xABAF8550u, 0xD49FF914u,
+		0x4BB8C4F3u,
+	};
+
+	return h[s];
+}
+
+static inline uint32_t fenykl_look_sharp(void)
+{
+	return FW_LOOK_SHARP;
+}
+
+static inline uint16_t fenykl_look_sharp_stock(unsigned int i)
+{
+	static const uint16_t v[FENYKL_LOOK_SHARP_N] = {
+		64, 96, 128, 160, 208, 256, 256, 256, 256, 256, 256,
+	};
+
+	return v[i];
+}
+
+static inline uint32_t fenykl_look_gains(void)
+{
+	return FW_LOOK_GAINS;
+}
+
+static inline uint32_t fenykl_look_gains_stock(unsigned int i)
+{
+	return FW_LOOK_GAIN_PAIRS + 4u * i;
+}
+
+static inline uint32_t fenykl_look_sx_entry(void)
+{
+	return FW_LOOK_SX_ENTRY;
+}
+
+static inline uint32_t fenykl_look_sx_stock(void)
+{
+	return FBODY_LOOK_SX_FN;
+}
+
+static inline bool fenykl_look_sx_tail_ok(void)
+{
+	return fenykl_rd32(FW_LOOK_SX_TAIL) == FBODY_LOOK_SX_TAIL_W;
+}
+
+static inline uint32_t fenykl_look_sx_a1(void)
+{
+	return FW_LOOK_SX_A1;
+}
+
+static inline uint32_t fenykl_look_sx_d0(void)
+{
+	return FW_LOOK_SX_D0;
+}
+
+static inline int fenykl_look_bracketing(void)
+{
+	uint32_t p = fbody_prop_obj(FBODY_PROP_BRACKET);
+
+	return fenykl_dram_ptr(p, 1) ? fenykl_rd8(p) != 0 : -1;
+}
+
+/* The WB fine-tune props: 0x84F9 A-B, 0x9679 G-M, s8[20] each; elements 0 (live view, preset,
+   one-touch and underwater takes), 1 (Auto takes) and 0xF (flash light) are the ones read. */
+static inline unsigned int fbody_look_wb_prop(unsigned int p)
+{
+	return p ? 0x9679u : 0x84F9u;
+}
+
+static inline uint32_t fenykl_look_wb_slot(unsigned int p)
+{
+	return fbody_prop_slot(fbody_look_wb_prop(p));
+}
+
+static inline bool fenykl_look_wb_entry_ok(unsigned int p, uint32_t slot)
+{
+	return fenykl_rd32(slot - 4u) == (FENYKL_LOOK_WB_N << 16 | fbody_look_wb_prop(p));
+}
+
+static inline unsigned int fenykl_look_wb_el(unsigned int e)
+{
+	return e < 2u ? e : 0xFu;
+}
+
+/* The cache words of the fine-tune usrsets, word p x 20 + e of element e of prop p (the usrset
+   table 0x603AA9E0 maps each of these to {prop, e}). */
+static inline uint32_t fenykl_look_wb_cache(unsigned int i)
+{
+	static const uint16_t usrset[FENYKL_LOOK_WB_CACHE_N] = {
+		0x27, 0x5B, 0x5C, 0x392, 0x393, 0x394, 0x5D, 0x395, 0x396, 0x397,
+		0x5E, 0x5F, 0x398, 0x60, 0x90, 0xD4, 0xD5, 0x23E, 0x240, 0x152,
+		0x84, 0x85, 0x86, 0x3AB, 0x3AC, 0x3AD, 0x87, 0x3AE, 0x3AF, 0x3B0,
+		0x88, 0x89, 0x3B1, 0x8A, 0x91, 0xD6, 0xD7, 0x23F, 0x241, 0x153,
+	};
+
+	return FW_LOOK_WB_CACHE + 4u * usrset[i];
+}
+
+static inline int fenykl_look_wb_cache_on(void)
+{
+	uint32_t p = fbody_prop_obj(FBODY_PROP_WB_CACHE);
+
+	return fenykl_dram_ptr(p, 1) ? fenykl_rd8(p) != 0 : -1;
+}
+
+static inline int fenykl_look_wb_cwb(void)
+{
+	uint32_t p = fbody_prop_obj(FBODY_PROP_WB);
+
+	return fenykl_dram_ptr(p, 1) ? fenykl_rd8(p) == 3u : -1;
 }
 #endif
 
@@ -419,6 +600,7 @@ static inline void fenykl_wb_lv_matrix(int16_t *m)
 #define FBODY_PRIM_BASE 0xA33E8C00u	/* block 0, uncached */
 #define FBODY_PRIM_BLOCK 0x1895000u
 #define FBODY_PRIM_RESERVE 0x40u	/* u32 imgwork reserve mask, blocks 4..11 or 9..11 */
+#define FBODY_IMGWORK_CLAIMED 0x1u	/* imgwork_state: the reserve claimed */
 #define FBODY_POOL_USED 0x04u		/* u32 in-use mask in a basic descriptor, bit n = block n */
 #define FBODY_POOL_FREE 0x14u		/* u16 free blocks, in every descriptor */
 #define FBODY_POOL_TOTAL 0x18u		/* u16 blocks */
@@ -606,10 +788,13 @@ static inline uint32_t fbody_block0_busy(void)
 
 /* PRIM is the still path's own accounted pool, so a still taken while block 0 is held uses the
    next block: no half-press or take rule. pool_used: PRIM frames in flight (the imgwork reserve
-   excluded); an unregistered prop 0xE951 counts as set. */
+   excluded); still_used: also a reserve block while the reserve is unclaimed (imgbuff_alloc tests
+   only the in-use mask, so a take may sit there); an unregistered prop 0xE951 counts as set. */
 static inline void fenykl_shot_cond(struct fenykl_shot_cond *c)
 {
 	uint32_t tf = fbody_tf(), beauty = fbody_prop_obj(FBODY_PROP_BEAUTY);
+	uint32_t used = fenykl_rd32(FW_POOL_PRIM + FBODY_POOL_USED);
+	uint32_t reserve = fenykl_rd32(FW_POOL_PRIM + FBODY_PRIM_RESERVE);
 
 	c->ready = fenykl_disp_ready();
 	c->movie = !tf || fenykl_rd8(tf + FBODY_TF_MOVIE);
@@ -617,8 +802,8 @@ static inline void fenykl_shot_cond(struct fenykl_shot_cond *c)
 	c->still_shared = !fenykl_dram_ptr(beauty, 1) || fenykl_rd8(beauty);
 	c->mode = fenykl_rd32(FW_DISP_DEVICE);
 	c->buf_free = fenykl_rd16(FW_POOL_PRIM + FBODY_POOL_FREE);
-	c->pool_used = fenykl_rd32(FW_POOL_PRIM + FBODY_POOL_USED) &
-		       ~fenykl_rd32(FW_POOL_PRIM + FBODY_PRIM_RESERVE);
+	c->pool_used = used & ~reserve;
+	c->still_used = fenykl_rd16(FW_IMGWORK_STATE) & FBODY_IMGWORK_CLAIMED ? c->pool_used : used;
 	c->other_used = fbody_block0_busy();
 }
 

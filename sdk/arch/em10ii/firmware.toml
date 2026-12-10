@@ -1453,6 +1453,106 @@ type = "s16 [9]"
 evidence = "high"
 note = "WB_MOV's live-view colour matrix (out = base x light matrix, 0x80 = 1.0), uncached: written by the WB_MOV task (CPU2) at 0x60217688 (init 0x602171F4) and by wb_mov_lv_awb 0x60217FE0 (wbinfo +0x12 of wb_get_matrix 0x602117D7), copied to the take-info by 0x60217A47 (reads 0x60217B1A)"
 
+[data.wb_light_ids]
+address = 0x615DCC8C
+type = "u16 [4][13] (.data1)"
+evidence = "high"
+note = "the prop ids of the light matrices (3 x 3 s16) of four families, 13 lights each: families 0 and 1 multiply base 0xAA6A, family 2 0xAA4A, family 3 0xAA5A (wb_get_matrix 0x602117D7); all 52 read as registered objects on the camera"
+
+# --- Look tables (body.h look_tables): the tables and words a look's effects replace while its
+# Picture Mode row is current. Every Picture Mode reads them, so they are changed only while a look
+# applies. ---
+
+[data.look_tone_cm2]
+address = 0x605E034E
+type = "u16 [256]"
+evidence = "high"
+note = "Y tone table group 0 picks for Natural at contrast -2 (an inline code immediate, no pointer); output levels 0..0x3FF; FNV-1a of the image's 512 bytes 892fd100, read equal on the camera"
+
+[data.look_tone_cm1]
+address = 0x605DF74E
+type = "u16 [256]"
+evidence = "high"
+note = "as look_tone_cm2, contrast -1; FNV-1a 18d8d9b6"
+
+[data.look_tone_c0]
+address = 0x605DF34E
+type = "u16 [256]"
+evidence = "high"
+note = "as look_tone_cm2, contrast 0 (also Auto gradation and the HDR kinds that pick it); FNV-1a 29555169"
+
+[data.look_tone_cp1]
+address = 0x605DF54E
+type = "u16 [256]"
+evidence = "high"
+note = "as look_tone_cm2, contrast +1; FNV-1a 9c55b03c"
+
+[data.look_tone_cp2]
+address = 0x605E054E
+type = "u16 [256]"
+evidence = "high"
+note = "as look_tone_cm2, contrast +2; FNV-1a abaf8550"
+
+[data.look_tone_hk]
+address = 0x605E114E
+type = "u16 [256]"
+evidence = "high"
+note = "as look_tone_cm2, gradation high key; FNV-1a d49ff914"
+
+[data.look_tone_lk]
+address = 0x605E134E
+type = "u16 [256]"
+evidence = "high"
+note = "as look_tone_cm2, gradation low key; FNV-1a 4bb8c4f3"
+
+[data.look_sharp]
+address = 0x605ED404
+type = "u16 [11]"
+evidence = "high"
+note = "sharpness gain table, indexed by the sharpness class plus the user's step; image values 64, 96, 128, 160, 208, 256 x 6, read equal on the camera. Global: read by 0x604B6106, 0x604A7426, 0x604A79EB"
+
+[data.look_gains]
+address = 0x615DFF78
+type = "u32 [11] (.data1)"
+evidence = "high"
+note = "Cb/Cr gain pair pointers by saturation step; stock word i = look_gain_pairs + 4 i (read on the camera). Read at a live-view recompute and at every take"
+
+[data.look_gain_pairs]
+address = 0x605ED1FE
+type = "u16 [11][2]"
+evidence = "high"
+note = "the stock Cb/Cr gain pairs the look_gains words point at; pair 5 is 1.0 for Natural"
+
+[data.look_sx_entry]
+address = 0x606018A4
+type = "u32 [2]"
+evidence = "high"
+note = "Natural's entry {key 2, fn} of the colour arrays table 0x60601844 (every look row shares key 2); stock fn 0x604B7D86, read on the camera. The dispatcher enters fn by `jmp (a1)` inside its frame"
+
+[data.look_sx_a1]
+address = 0x605ECF5A
+type = "s16 [6]"
+evidence = "high"
+note = "the six-axis chroma array (A1) the stock fn 0x604B7D86 loads for sRGB, by sector"
+
+[data.look_sx_d0]
+address = 0x605ECF66
+type = "s16 [6]"
+evidence = "high"
+note = "the six-axis hue array (D0) the stock fn 0x604B7D86 loads for sRGB, by sector"
+
+[data.look_sx_tail]
+address = 0x604B7E32
+type = "code"
+evidence = "high"
+note = "the common tail of the colour arrays fns: `mov d3,a0` (f1 ec), `movbu (..),d0` (fa 44), so its first word is 0x44FAECF1; entered with A1 and D0 = the two arrays. D3 holds the job, A0 is free"
+
+[data.look_wb_cache]
+address = 0xA1C187D4
+type = "u32 []"
+evidence = "medium"
+note = "the setting layer's object cache, one word per usrset, used while prop 0xDB1[0] != 0: 0 until the setting layer resolves the usrset's object through the registry, then that object. 40 usrsets resolve to the WB fine-tune props 0x84F9 / 0x9679, one per element (the usrset table 0x603AA9E0, {u16 prop, u16 element} per usrset): A-B elements 0-0x13 = 0x27, 0x5B, 0x5C, 0x392, 0x393, 0x394, 0x5D, 0x395, 0x396, 0x397, 0x5E, 0x5F, 0x398, 0x60, 0x90, 0xD4, 0xD5, 0x23E, 0x240, 0x152; G-M = 0x84, 0x85, 0x86, 0x3AB, 0x3AC, 0x3AD, 0x87, 0x3AE, 0x3AF, 0x3B0, 0x88, 0x89, 0x3B1, 0x8A, 0x91, 0xD6, 0xD7, 0x23F, 0x241, 0x153; a fine-tune edit writes through the cached object [camera: all 40 words 0 at boot; opening the WB page list filled those of elements 2, 6, 0xA, 0xB, 0xD, 0x13 (page 1's six preset rows) from the registry word, so with a look's copy in they held an address in the copy; element 1 filled with the stored objects before the copies went in; later, with the copies out, page 2, a CWB set or live view under CWB (not separated) filled those of elements 0, 0xE-0x12; the other 14 (elements 3-5, 7-9, 0xC) stayed 0]"
+
 # --- screenshot (lib/shot.c, the body's shot group): the image-pool API that lends PRIM block 0,
 # the pools over its memory, and display 0's registers and shadows. CALL operands counted by a byte scan of main-code-01
 # (call d16/d32 to the entry), RETs read at the stated addresses.
@@ -1726,6 +1826,132 @@ cpu1 = "unproven"
 cpu1_evidence = "static only: entered from the object dispatcher's data-changed path 0x6093552E / 0x6093553B in the GUI task (CPU0)"
 note = "sec4 rodata, word +0x190 (OnDataChanged) of the full SCP panel vtable 0x60CA86F0; the only pointer to 0x609BE075. Re-reads each changed slot (0x30, 0x33, 0x13, 0x2C, 0x25..0x28, 0) and runs the updaters of the changed ones; the cell updater 0x609BEB34 runs when slot 0x33 changed"
 
+# --- Per-entry sub-settings of Picture Mode (lib/pmode_subs_em10ii.c): Natural's stored Contrast,
+# Sharpness, Saturation and Gradation lent to plugin entries. Read by hand in the v1.4 listing and
+# the image bytes; every stock word below was installed and restored on the camera by a test plugin.
+
+[setting_get_sel]
+address = 0x6029D84F
+saves = ["d2"]
+frame = 0x8
+evidence = "high"
+returns = "unsigned"
+args = ["a unsigned id", "d unsigned bank", "d unsigned sel"]
+note = "sec2; `mov a0,d2; extbu d0; d0 = 0x6033F664 + 12 * bank; extbu d1; asl2 d1; a1 = (d1,d0); exthu d2; mov d2,d0; calls (a1); ret [d2],8` (0x6029D84F..0x6029D865, only RET). A0 = setting id, D0 = bank, D1 = selector: the getter word sel of the bank's 3-word row; returns its D0. Sel 1 = the raw usrset get, sel 2 = the setting layer (bank 0: 0x6029C1EA, the getter 0x6029C1EF the stock +0x18 hooks call). Callers use [d2],8 (0x602A29AF, 0x602A38D6, 0x602A3924). Sel 2 values on the camera: contrast, sharpness, saturation -2..+2, gradation Normal 1, High Key 2"
+
+[setting_set_sel]
+address = 0x6029D868
+saves = ["d2", "a2"]
+frame = 0xC
+evidence = "high"
+returns = "int"
+args = ["a unsigned id", "a unsigned value", "d unsigned bank", "d unsigned sel"]
+note = "sec2; as setting_get_sel with the setter row 0x6033F67C: `calls (a2)` with D0 = id (exthu), D1 = value; `clr d0; ret [d2,a2],12` at 0x6029D880 (only RET). Sel 2 bank 0 is the setting layer's set: shadow store, API value translation and the entry's +0x18 after-set hook. The per-mode sync 0x602A3DFF writes the currents with it (A0 id, A1 value, D0 bank, D1 2; [d2,a2],12 at 0x602A3E10..)"
+
+[pmode_sync]
+address = 0x602A3DFF
+saves = ["d2"]
+frame = 0x54
+evidence = "high"
+returns = "void"
+args = ["d unsigned bank", "d unsigned value"]
+note = "sec2, the per-mode sync of the sub-settings: 0x602A38C1(buffer, bank, value) reads the stores of Picture Mode value (case 1 Natural: 0x78, 0x79, 0x7A, 0x139, 0x3F8; the switch is bounded at 0x1B and its default case reads nothing, so the currents become 0 but the gradation 0x69 and 0x3C7, which the buffer is preloaded with), then writes the currents 8, 7, 0x3B, 0x133, 0x82, 0x83, 0x69, 0x3C7, 0x16A, ... with setting_set_sel(id, v, bank, 2). ret [d2],84 at 0x602A3EFA; the hook of 0x6F +0x18 0x602A0CD6 calls it as `clr d0; mov value,d1; call 0x602a3dff,[d2],84`"
+
+[rec_mode_notify]
+address = 0x602DC2A3
+saves = []
+frame = 0x4
+evidence = "high"
+returns = "void"
+args = []
+note = "sec2, api_rec_Notify_Rec_Mode_Change: called with [],4 by the hook of 0x6F +0x18 0x602A0CD6 right after the per-mode sync; ret [],4 at 0x602DC2B9. Ends in rec_plan"
+
+[callbacks.setting_after_set]
+entry = "calls"
+evidence = "high"
+returns = "int"
+args = ["a void *self"]
+note = "word +0x18 of a setting hook-table entry: the setter 0x6029CAE5 enters it with `add 24,a3; mov (a3),d0; cmp 0,d0; beq; mov (a3),a0; calls (a0)` (0x6029CB40..0x6029CB49) after the member write, A0 = D0 = the word itself, no arguments, result unused there; the stock hooks (0x602A0CD6, 0x602A0D24) end with `clr d0; ret [],4`. Other callers of +0x18 not read"
+
+[callbacks.actuator_factory]
+entry = "calls"
+evidence = "high"
+returns = "void *"
+args = ["a void *param"]
+note = "fn word of a GUI actuator factory record {u32 kind, u32 fn} (table 0x60D29D10, 42 records): 0x609E43E1 finds the kind and enters it with `mov a3,a0; calls (a1)`, takes the object from A0 (`mov a0,a2` at 0x609E440E) and calls its vt[0] with 0xF805 at once. Kind 8, the detail SCP actuator 0x609F526A, allocates 0xA8 bytes and runs its init with D0 = 0, A1 = param; returns A0 = object or 0"
+
+[slots.pmode_sync_hook]
+address = 0x6033B344
+callback = "setting_after_set"
+expected = 0x602A0CD6
+cpu1 = "unproven"
+cpu1_evidence = "static only: entered by the setting layer's setter in the task that sets 0x6F (menu, SCP: GUI task, CPU0); Myset recall and remote control not traced"
+note = "word +0x18 of the hook-table entry 0x6033B32C of setting 0x6F (data.pmode_hook_entry): the per-mode sync after every set of 0x6F, also when the props do not change. 0x602A0CD6 reads 0x6F through setting_get_sel(0x6F, 0, 2), calls pmode_sync(0, value) and rec_mode_notify(); the sync's default case (any value it does not know) zeroes the current contrast, sharpness, saturation, effect and mono filter"
+
+[slots.pmode_store_contrast]
+address = 0x6033BE84
+callback = "setting_after_set"
+expected = 0x602A0D24
+cpu1 = "unproven"
+cpu1_evidence = "static only: entered by the setting layer's setter in the task that writes the store (Natural's page, the SCP: GUI task, CPU0); Reset and Myset recall not traced"
+note = "word +0x18 of the hook-table entry 0x6033BE6C of setting 0x78 (Natural's stored contrast; entry {0x78, 0 x5, 0x602A0D24, 0 x5, 0x602A29FC, 0, 0}). The four stores' entries follow at a stride of 0x3C: 0x79 sharpness, 0x7A saturation, 0x139 gradation, 0x3F8 (hidden, read by the per-mode sync's Natural case). 0x602A0D24 runs pmode_sync(0, 1) only when 0x6F reads Natural (1)"
+
+[slots.pmode_store_sharpness]
+address = 0x6033BEC0
+callback = "setting_after_set"
+expected = 0x602A0D24
+cpu1 = "unproven"
+cpu1_evidence = "static only: as slots.pmode_store_contrast"
+note = "word +0x18 of the hook-table entry 0x6033BEA8 of setting 0x79 (Natural's stored sharpness), as slots.pmode_store_contrast"
+
+[slots.pmode_store_saturation]
+address = 0x6033BEFC
+callback = "setting_after_set"
+expected = 0x602A0D24
+cpu1 = "unproven"
+cpu1_evidence = "static only: as slots.pmode_store_contrast"
+note = "word +0x18 of the hook-table entry 0x6033BEE4 of setting 0x7A (Natural's stored saturation), as slots.pmode_store_contrast"
+
+[slots.pmode_store_gradation]
+address = 0x6033BF38
+callback = "setting_after_set"
+expected = 0x602A0D24
+cpu1 = "unproven"
+cpu1_evidence = "static only: as slots.pmode_store_contrast"
+note = "word +0x18 of the hook-table entry 0x6033BF20 of setting 0x139 (Natural's stored gradation: sel 2 Low Key 0, Normal 1, High Key 2, Auto 3), as slots.pmode_store_contrast"
+
+[slots.pmode_store_hidden]
+address = 0x6033BF74
+callback = "setting_after_set"
+expected = 0x602A0D24
+cpu1 = "unproven"
+cpu1_evidence = "static only: as slots.pmode_store_contrast"
+note = "word +0x18 of the hook-table entry 0x6033BF5C of setting 0x3F8 (Natural's fifth store, no menu row), as slots.pmode_store_contrast"
+
+[slots.scp_actuator_factory]
+address = 0x60D29D3C
+callback = "actuator_factory"
+expected = 0x609F526A
+cpu1 = "unproven"
+cpu1_evidence = "static only: entered by the GUI's actuator creation 0x609E43E1 (GUI task, CPU0)"
+note = "sec4 rodata, the fn word of record {8, 0x609F526A} of the actuator factory table 0x60D29D10: the detail SCP actuator (vtable 0x60D37F84, 0xA8 bytes, init 0x609F50DA; destructor 0x609F520F). With param 0 the init sets u32 +0x38 = 0, u8 +0x90 = 0x22 (cursor cells), copies the cells' setting ids to u16 +0x4C.. and sets the member pointer +0x94/+0x98 = {0xFFFFFFFF, 0x609F61ED}, the re-latch (updateActModeDetail's `calls` entry), which the actuator runs before every read of the ids (OK, both dials, the display update): it rewrites the sub-setting cells' ids u16 +0x68, +0x6A, +0x6C, +0x6E (Sharpness, Contrast, Saturation, Gradation) from the value of 0x6F, 2000 (no setting) for any value but 7, 0, 1, 2, 5, 3 (and 6 by other tables); Natural's are 0x79, 0x78, 0x7A, 0x139. Each SCP open creates a new object"
+
+[slots.pmode_scp_sharpness]
+address = 0x615F4E10
+callback = "gui_obj_method"
+expected = 0x60A0118F
+cpu1 = "unproven"
+cpu1_evidence = "static only: read by the show method 0x60A00311 of the full SCP viewer, like slots.pmode_scp_cell (GUI task, CPU0 by static analysis)"
+note = "bss, the fn word of entry 44 of the full SCP viewer's per-item callbacks at 0x615F4CAC (adj 0xFFFFFFFF at 0x615F4E0C), written by the static constructor 0x609FF883 (address by the stride of slots.pmode_scp_cell; the pair read on the camera). 0x60A0118F fills the Sharpness cell at viewer +0x6E0 (u16 image 0x8ED, u8 +4 and u16 +6 from data.scp_sub_cell_tables by the value of setting 7, u8 +3 state 2 under the cursor kind 0xE, else 1) but returns at the seven-value gate of slots.pmode_scp_cell first: blank for any other value of 0x6F"
+
+[slots.pmode_scp_contrast]
+address = 0x615F4E18
+callback = "gui_obj_method"
+expected = 0x60A0124A
+cpu1 = "unproven"
+cpu1_evidence = "static only: as slots.pmode_scp_sharpness"
+note = "bss, the fn word of entry 45 (adj 0xFFFFFFFF at 0x615F4E14), as slots.pmode_scp_sharpness for the Contrast cell at viewer +0x6F0 (image 0x8EE, setting 8, cursor kind 0xF)"
+
 [data.setting_rec_hash]
 address = 0x61864CDC
 type = "u32 [128]"
@@ -1743,6 +1969,12 @@ address = 0x61862990
 type = "{u8 [0x44], u16 id, u16 count, u8 [4]} [2]"
 evidence = "high"
 note = "bss, the two runtime count overrides of the list counts: 0x6029D79B searches them for the id (u16 +0x44, stride 0x4C, loop bound 2) and 0x6029CE1B then returns u16 +0x46 instead of the record count"
+
+[data.usrset_lock]
+address = 0x61874628
+type = "u8"
+evidence = "high"
+note = "bss, the mode-change lock of the usrset store: 1 while a stock mode change runs, 0 else. The image references the address only in two stubs: the writer 0x602CC075 (`movbu d0,(0x61874628); retf`) and the getter 0x602CC07E (`movbu (0x61874628),d0; retf`). usrset_set 0x602CB645 calls the getter first (0x602CB647) and returns without the usrset write when it reads 1 (`cmp 1,d0; beq` to its ret); the setting layer's shadow store 0x602CBAD1 before usrset_set still runs. A byte scan finds 18 more getter CALLs in 0x6029902F..0x60299421 (not read) and the writer's CALLs at 0x6029E193, 0x6029E226 (mode change 0x6029E129), 0x6029EA9C, 0x6029EAFA (mode change 0x6029E901), 0x6029F1F6, 0x6029F211, 0x6029F26E and 0x602CB5E6 (init 0x602CB509, 0). 0x6029E901: lock 1, snapshot of the shadow (0x602CBD9B) and the working copy (0x602CBE81), the mode applied, commit 0x602CBEEF (every usrset < 0x404 from the working copy), shadow restore 0x602CBFC7, lock 0, then every setting's +0x18 hook. Camera: a dial change to ART showed the byte at 1 for ~210-730 ms as the dev monitor read it from CPU1 (cached alias, may lag CPU0); the byte forced to 1 made a sel-2 set of Natural's stores 0x78/0x7A/0x139 read back unchanged (3 of 3), and the writes held once it was 0 again. Read through the cached alias on CPU0, the view usrset_set's getter has there"
 
 # --- Button Function (lib/fnfunc_em10ii.c): the store records, settings map and label tables a
 # plugin swaps to add function ID 0x3BF to the pickers of Fn1, Fn2, Fn3, REC and L-Fn. Read in the
@@ -1881,12 +2113,6 @@ type = "u32 [9]"
 evidence = "high"
 note = "sec4 rodata, menu config 3: {3, list kind 0, list id 0x6F, 0, 0, RIGHT 0x60D2D10C, 0x15, 0, 0}"
 
-[data.tone_y_std]
-address = 0x605DF34E
-type = "u16 [256]"
-evidence = "high"
-note = "sec3 rodata, Y tone curve (0..0x3FF) the picture-mode picker of 0x604B986B returns for contrast sum 0 in modes other than 4/8 (`mov 0x605df34e,a0` at 0x604B9D18, when 0x604BDD42() != 0; else 0x605D8144 at 0x604B9D20): identity 0, 4, .. 776 up to entry 194, then a shoulder to 1023. Natural at contrast 0 and gradation Normal, Vivid at 0 and Muted at +1 use it"
-
 # The mode rule of setting 0x6F and the SCP Picture Mode item (lib/pmode_em10ii.c): what a new value
 # needs to be enabled in the pickers and drawn in the SCP strip. Words read in the v1.4 image bytes.
 
@@ -1963,6 +2189,18 @@ type = "u32 [28]"
 evidence = "high"
 note = "sec4 rodata, jump table of the Picture Mode icon switch 0x6097F881 of the Live Control producer 0x609809AD (updater table 0x60BDD4B8, called only from 0x60A37422, a state function of the Live Control super state; not the live-view indicator, which is slots.pmode_lv_icon): get(0x6F), `cmp 27,d0` at 0x6097F896 (larger: ret), `mov 0x60bdd7a0,a0` at 0x6097F89E, `mov (d0,a0),a0; jmp (a0)`. Each case loads an image id into D0 and stores it as u16 at 0x619A3D52 (0x6097F878, GUI slot 0x2C +0x1A of that producer's block). Word v = case label of API value v: 0 Vivid 0x6097F8AD (0x232), 1 Natural 0x6097F8B2 (0x233), 2 Muted 0x6097F8B7 (0x234), 3 Monotone 0x6097F8C1 (0x236), 5 Portrait 0x6097F8BC (0x235), 6 Custom 0x6097F8C6 (0x237), 7 i-Enhance 0x6097F8A8 (0x231); 4 and 0x16..0x19 hold 0x6097F925 (`ret [d2],16`: no image written, the previous one stays)"
 
+[data.pmode_lc_icon_bound]
+address = 0x6097F896
+type = "u8 [2] code"
+evidence = "high"
+note = "`cmp 27,d0` (a0 1b) of the Live Control icon switch 0x6097F881, then `bls 0x6097F89D` (c7 05; larger values: `ret [d2],16` at 0x6097F89A, no image written). The imm8 is sign-extended and the branch unsigned: a bound up to 0x7F keeps the compare as is [listing]"
+
+[data.pmode_lc_icon_table]
+address = 0x6097F8A0
+type = "u32 code word"
+evidence = "high"
+note = "the imm32 of `mov 0x60bdd7a0,a0` (fc dc a0 d7 bd 60 at 0x6097F89E) of the Live Control icon switch 0x6097F881: the jump table data.pmode_lv_icon_cases, then `mov (d0,a0),a0; jmp (a0)` at 0x6097F8A4 with D0 = 4 * value. 4-aligned; the word after the 28-word table (0x60BDD810) holds 0x80 [listing]"
+
 [data.pmode_lv_images]
 address = 0x60D58080
 type = "{u32 value, u32 image} [23]"
@@ -1974,6 +2212,18 @@ address = 0x60D58138
 type = "{u32 value, u32 index} [23]"
 evidence = "high"
 note = "sec4 rodata, directly after data.pmode_lv_images: the index slots.pmode_lv_icon stores to u8 viewer +0x220 (GUI slot 0x2D +4), searched by 0x609F69E1 (pointer immediate at 0x60A22994, count 0x17 at 0x60A2299A): 7 1, 0 2, 1 3, 2 4, 5 5, 3 6, 6 7, 8..0x13 8..0x13, 0x1A 0x14, 0x1B 0x15, 0x15 0x16, 0x14 0x17"
+
+[data.scp_sub_cell_tables]
+address = 0x60D460D0
+type = "{s32 value, u32 x} [4][5]"
+evidence = "high"
+note = "sec4 rodata, the full SCP's Sharpness and Contrast cell tables (slots.pmode_scp_sharpness, slots.pmode_scp_contrast), each 5 x {value -2..+2, x}: 0x60D460D0 Sharpness u16 +6 (x 2, 1, 0, 1, 2), 0x60D460F8 Sharpness u8 +4 (x 3, 3, 4, 2, 2), 0x60D46120 Contrast u16 +6, 0x60D46148 Contrast u8 +4 (as Sharpness'). FNV-1a of the 0xA0 bytes 0xB9B88AA5"
+
+[data.pmode_right_records]
+address = 0x60D2D10C
+type = "u32 [21][6]"
+evidence = "high"
+note = "sec4 rodata, the RIGHT records of menu config 3 (data.pmode_config +0x14, count 0x15 at +0x18): {1, value, 0, group 0xE, target, 0}; value -> target 7 -> 2, 0 -> 3, 1 (Natural) -> 4, 2 -> 5, 5 -> 6, 3 -> 7, 6 -> 8, 8..0x13 -> 9..0x14, 0x1A -> 0x15, 0x1B -> 0x16. Group 0xE id 4 opens config 6, Natural's page (0x78, 0x79, 0x7A, 0x139). The page copies the pointer and count into its list actuator each time it is created"
 
 [data.scp_pmode_cell_strings]
 address = 0x60D46018
@@ -2245,6 +2495,12 @@ address = 0xA1C2BE00
 type = "u32"
 evidence = "high"
 note = "MVR's last flipped live-view buffer (the frame just completed), 0xA1C2BE04 the one before it [camera: equals the programmed img1 in 59-60 of 60 flips per second]"
+
+[data.mvr_handles]
+address = 0x61B8B324
+type = "u32 [13][2]"
+evidence = "high"
+note = "MVR's IMGPRO module handles, word 0 of each 8-byte pair (0x60521E37 stores them, 0x6052221F reads them; entry 11, 0x61B8B37C, is also opener kind 11's, 0x60524182); 0 = none. A module's live-view change-mask ctx is u32 module +0x3410 (the job builder 0x60486F63 sets job +0x39C to it); the ctx (0x15F8 B, init 0x60476CDD) caches the last job's key, u8 group +0x15A6, u8 type +0x15A7, s16 mode +0x15A8, which the mask 0x60476E14 compares (equal: its key-gated stages are not recomputed). Handle 0 holds the live-view ctx, handle 2 an alias of it when present; its address changes at every live-view restart. Cached lines CPU2 writes: read and write them on CPU2 [camera: CPU2 sees no handle in the menu or playback while CPU0's uncached reads show one]"
 
 [data.mvr_geom]
 address = 0xA1C2BD40

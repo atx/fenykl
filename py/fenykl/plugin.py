@@ -40,15 +40,19 @@ LIB_CAPABILITIES = {
     "devmon_cpu1_em10ii.c": "devmon",
     "pmode_em10ii.c": "pmode",
     "pmode_rule_em10ii.c": "pmode",
+    "pmode_subs_em10ii.c": "pmode",
     "dsp_em10ii.c": "dsp",
     "dsp_cpu1_em10ii.c": "dsp",
     "dsp_lz.c": "dsp",
     "lvc1_em10ii.c": "dsp",
+    "looks_compile.c": "looks",
+    "looks_parse.c": "looks",
+    "looks_schema.c": "looks",
 }
 # Capabilities whose library files are linked only into plugins that list the capability's table in
 # plugin.toml ([capabilities.<name>], sources may be empty): their options and tasks are not for
 # every plugin of the target.
-OPT_IN_CAPABILITIES = ("devmon", "pmode", "dsp", "lvfx")
+OPT_IN_CAPABILITIES = ("devmon", "pmode", "dsp", "lvfx", "looks")
 # The dev monitor's WPA2 passphrase, from the environment at build time (sdk/docs/devmon.md).
 DEVMON_KEY_ENV = "FENYKL_DEVMON_KEY"
 DEVMON_KEY = re.compile(r"[ !#-\[\]-~]{8,63}")

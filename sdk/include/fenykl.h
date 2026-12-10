@@ -22,8 +22,8 @@ int memcmp(const void *a, const void *b, size_t n);
 void plugin_main(uint32_t load_base, uint32_t image_size);
 
 /* Firmware services every target has, for plugins that name no firmware symbol themselves. The
-   firmware.toml entries of OlyTaskSleep, rpc_fopen, rpc_fwrite, rpc_fclose and sprintf hold their
-   exact semantics; the file functions are CPU0-only. */
+   firmware.toml entries of OlyTaskSleep, rpc_fopen, rpc_fread, rpc_fwrite, rpc_fclose, malloc, free
+   and sprintf hold their exact semantics; the file functions are CPU0-only. */
 static inline int fenykl_task_sleep(int ticks)
 {
 	return fw_OlyTaskSleep(ticks);
@@ -34,6 +34,11 @@ static inline void *fenykl_fopen(const char *path, const char *mode)
 	return fw_rpc_fopen(path, mode);
 }
 
+static inline int fenykl_fread(void *buf, unsigned int size, unsigned int n, void *fp)
+{
+	return fw_rpc_fread(buf, size, n, fp);
+}
+
 static inline int fenykl_fwrite(const void *buf, unsigned int size, unsigned int n, void *fp)
 {
 	return fw_rpc_fwrite(buf, size, n, fp);
@@ -42,6 +47,21 @@ static inline int fenykl_fwrite(const void *buf, unsigned int size, unsigned int
 static inline int fenykl_fclose(void *fp)
 {
 	return fw_rpc_fclose(fp);
+}
+
+/*
+ * The firmware heap: at most FENYKL_MALLOC_MAX bytes per block, NULL beyond. Task context only
+ * (both take irq_lock). fenykl_free(NULL), like any pointer outside the heap pools, is a firmware
+ * error (it prints "not allocated pointer"), not a no-op.
+ */
+static inline void *fenykl_malloc(unsigned int size)
+{
+	return fw_malloc(size);
+}
+
+static inline void fenykl_free(void *p)
+{
+	fw_free(p);
 }
 
 /* fw_sprintf: at most 8 variadic words. */

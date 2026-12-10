@@ -602,6 +602,7 @@ static int fcfg_load(void)
 	}
 	fcfg_import();
 	fcfg_log_counts();
+	fcfg.st.loaded = true;
 	return ret;
 }
 
