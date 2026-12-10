@@ -1,0 +1,10 @@
+{
+  "status": "ok",
+  "looks": [
+    {"id": "velvia", "name": "Velvia 50", "params": {"tone.blacks": 7, "colour.saturation": 10}},
+    {"id": "x", "name": "x", "params": {"tone.midtones": -7}}
+  ],
+  "diags": [
+    {"line": 9, "look": 0, "code": "unknown-key"}
+  ]
+}

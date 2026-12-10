@@ -1,0 +1,33 @@
+fenykl-looks 1
+# a comment longer than the line bound is skipped unread: --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+this line before the first section is longer than the bound xxxxxxxxxxxxxxxxxxxx
+
+[look]
+id=exact
+name=                                                      Exact
+tone.shadows=+3                                                                                                                                                                                                        
+ 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	 	tone.highlights=-2
+icon=portraitportraitportraitportraitportraitportraitportraitportraitportraitportrait
+future.curve=0,0 64,60 128,130 192,200 255,255 0,0 64,60 128,130 192,200 255,255 0,0 64,60 128,130 192,200 255,255 
+colour.curve=0,0 64,60 128,130 192,200 255,255 0,0 64,60 128,130 192,200 255,255 0,0 64,60 128,130 192,200 255,255 
+
+[look]
+id=over
+name=                                                       Over1
+
+[look]
+id=values
+name=Values
+tone.shadows=+0000000000000000000000000000000000000000000000000000000000000000000000
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk=1
+
+[section-name-longer-than-the-bound-section-name-longer-than-the-bound-section-name-longer-than-the-bound-]
+id=skipped
+
+[look]
+id=last
+name=Last
+
+end
+# ----------------------------------------------------------------------------------------------------
+text after the end line, longer than the bound xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

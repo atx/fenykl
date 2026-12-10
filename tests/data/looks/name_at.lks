@@ -1,0 +1,15 @@
+fenykl-looks 1
+
+[look]
+id=glyph
+name=@A095@Vivid
+
+[look]
+id=mail
+name=me@home
+
+[look]
+id=plain
+name=Plain #1
+
+end

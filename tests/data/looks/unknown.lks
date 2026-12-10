@@ -1,0 +1,23 @@
+fenykl-looks 1
+author=someone
+
+[meta]
+editor=fenykl web 3
+[look]
+id=future
+name=Future look
+tone.curve=0:0,128:140,255:255
+grain.amount=+4
+vignette=-2
+tone.shadows=+1
+
+[look Portra]
+id=portra
+name=Portra
+
+[look]
+id=second
+name=Second
+end
+leftover=1
+more=2

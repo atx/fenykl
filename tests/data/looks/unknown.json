@@ -1,0 +1,16 @@
+{
+  "status": "ok",
+  "looks": [
+    {"id": "future", "name": "Future look", "params": {"tone.shadows": 1}},
+    {"id": "second", "name": "Second", "params": {}}
+  ],
+  "diags": [
+    {"line": 2, "look": -1, "code": "outside-look"},
+    {"line": 4, "look": -1, "code": "unknown-section"},
+    {"line": 9, "look": 0, "code": "unknown-key"},
+    {"line": 10, "look": 0, "code": "unknown-effect"},
+    {"line": 11, "look": 0, "code": "unknown-key"},
+    {"line": 14, "look": -1, "code": "unknown-section"},
+    {"line": 22, "look": -1, "code": "after-end"}
+  ]
+}

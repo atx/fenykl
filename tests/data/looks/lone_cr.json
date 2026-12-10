@@ -1,0 +1,1 @@
+{"status": "ok", "looks": [{"id": "ok", "name": "OK", "params": {}}], "diags": [{"line": 5, "look": 0, "code": "bad-value"}, {"line": 6, "look": 0, "code": "bad-value"}]}

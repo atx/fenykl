@@ -1,0 +1,127 @@
+# Six-axis: hue and saturation per hue sector (red, yellow, green, cyan, blue, magenta).
+effect = "sixaxis"
+prefix = "sixaxis"
+title = "Six-axis"
+muted_by = "colour.mono"
+
+[[group]]
+id = "wheel"
+kind = "hue_wheel"
+label = "Hue & saturation"
+params = [
+  "r.hue", "r.sat",
+  "y.hue", "y.sat",
+  "g.hue", "g.sat",
+  "c.hue", "c.sat",
+  "b.hue", "b.sat",
+  "m.hue", "m.sat",
+]
+colors = ["#e04c42", "#e2c838", "#48b454", "#3cb8c8", "#4a6ee0", "#c84eb8"]
+
+[[param]]
+key = "r.hue"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Red hue"
+unit = "step"
+
+[[param]]
+key = "r.sat"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Red sat"
+unit = "step"
+
+[[param]]
+key = "y.hue"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Yellow hue"
+unit = "step"
+
+[[param]]
+key = "y.sat"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Yellow sat"
+unit = "step"
+
+[[param]]
+key = "g.hue"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Green hue"
+unit = "step"
+
+[[param]]
+key = "g.sat"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Green sat"
+unit = "step"
+
+[[param]]
+key = "c.hue"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Cyan hue"
+unit = "step"
+
+[[param]]
+key = "c.sat"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Cyan sat"
+unit = "step"
+
+[[param]]
+key = "b.hue"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Blue hue"
+unit = "step"
+
+[[param]]
+key = "b.sat"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Blue sat"
+unit = "step"
+
+[[param]]
+key = "m.hue"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Magenta hue"
+unit = "step"
+
+[[param]]
+key = "m.sat"
+type = "int"
+min = -10
+max = 10
+default = 0
+label = "Magenta sat"
+unit = "step"

@@ -1,0 +1,1 @@
+{"status": "ok", "looks": [{"id": "new-icon", "name": "New icon", "params": {"tone.shadows": 1}}, {"id": "empty-icon", "name": "Empty icon", "params": {}}], "diags": [{"line": 5, "look": 0, "code": "unknown-value"}, {"line": 11, "look": 1, "code": "unknown-value"}]}

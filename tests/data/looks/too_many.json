@@ -1,0 +1,67 @@
+{
+  "status": "ok",
+  "looks": [
+    {
+      "id": "look-00",
+      "name": "Look 0",
+      "params": {}
+    },
+    {
+      "id": "look-02",
+      "name": "Look 2",
+      "params": {}
+    },
+    {
+      "id": "look-03",
+      "name": "Look 3",
+      "params": {}
+    },
+    {
+      "id": "look-04",
+      "name": "Look 4",
+      "params": {}
+    },
+    {
+      "id": "look-05",
+      "name": "Look 5",
+      "params": {}
+    },
+    {
+      "id": "look-06",
+      "name": "Look 6",
+      "params": {}
+    },
+    {
+      "id": "look-07",
+      "name": "Look 7",
+      "params": {}
+    },
+    {
+      "id": "look-08",
+      "name": "Look 8",
+      "params": {}
+    },
+    {
+      "id": "look-09",
+      "name": "Look 9",
+      "params": {}
+    },
+    {
+      "id": "look-10",
+      "name": "Look 10",
+      "params": {}
+    }
+  ],
+  "diags": [
+    {
+      "line": 10,
+      "look": 1,
+      "code": "bad-value"
+    },
+    {
+      "line": 48,
+      "look": 11,
+      "code": "too-many"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+fenykl-looks 1
+
+[look]
+id=portra
+name=Portra 400
+icon=portrait
+tone.shadows=+3
+tone.highlights=-2
+colour.warmth=+1
+colour.mix.r.g=+12
+colour.mix.b.r=-50
+colour.cr=+1
+sixaxis.r.sat=-1
+
+[look]
+id=tri-x
+name=Tri-X 400 #2
+icon=monotone
+sharpness=+2
+tone.contrast=+5
+colour.mix.r.g=+30
+colour.mix.r.b=-10
+colour.mono=on
+
+[look]
+id=neutral
+name=Neutral
+
+end

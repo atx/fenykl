@@ -1,0 +1,13 @@
+{
+  "status": "ok",
+  "looks": [
+    {"id": "portra", "name": "Portra 400", "params": {
+      "icon": "portrait", "tone.shadows": 3, "tone.highlights": -2, "colour.warmth": 1,
+      "colour.mix.r.g": 12, "colour.mix.b.r": -50, "colour.cr": 1, "sixaxis.r.sat": -1}},
+    {"id": "tri-x", "name": "Tri-X 400 #2", "params": {
+      "icon": "monotone", "sharpness": 2, "tone.contrast": 5, "colour.mix.r.g": 30,
+      "colour.mix.r.b": -10, "colour.mono": true}},
+    {"id": "neutral", "name": "Neutral", "params": {}}
+  ],
+  "diags": []
+}

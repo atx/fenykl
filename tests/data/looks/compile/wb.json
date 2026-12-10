@@ -1,0 +1,17 @@
+{
+ "about": "WB fine-tune steps (A-B toward A, G-M toward G, -7..+7) from warmth/tint and the user's steps.",
+ "cases": [
+  {"name": "w0_t0_u0_0", "params": {}, "user_ab": 0, "user_gm": 0, "ab": 0, "gm": 0},
+  {"name": "w0_t0_u-4_6", "params": {}, "user_ab": -4, "user_gm": 6, "ab": -4, "gm": 6},
+  {"name": "w7_t0_u0_0", "params": {"colour.warmth": 7}, "user_ab": 0, "user_gm": 0, "ab": 7, "gm": 0},
+  {"name": "w-7_t0_u0_0", "params": {"colour.warmth": -7}, "user_ab": 0, "user_gm": 0, "ab": -7, "gm": 0},
+  {"name": "w0_t7_u0_0", "params": {"colour.tint": 7}, "user_ab": 0, "user_gm": 0, "ab": 0, "gm": -7},
+  {"name": "w0_t-7_u0_0", "params": {"colour.tint": -7}, "user_ab": 0, "user_gm": 0, "ab": 0, "gm": 7},
+  {"name": "w5_t-5_u0_0", "params": {"colour.warmth": 5, "colour.tint": -5}, "user_ab": 0, "user_gm": 0, "ab": 5, "gm": 5},
+  {"name": "w3_t7_u2_-2", "params": {"colour.warmth": 3, "colour.tint": 7}, "user_ab": 2, "user_gm": -2, "ab": 5, "gm": -7},
+  {"name": "w-1_t1_u7_-7", "params": {"colour.warmth": -1, "colour.tint": 1}, "user_ab": 7, "user_gm": -7, "ab": 6, "gm": -7},
+  {"name": "w7_t7_u5_-5", "params": {"colour.warmth": 7, "colour.tint": 7}, "user_ab": 5, "user_gm": -5, "ab": 7, "gm": -7},
+  {"name": "w0_t-3_u0_7", "params": {"colour.tint": -3}, "user_ab": 0, "user_gm": 7, "ab": 0, "gm": 7},
+  {"name": "w-6_t4_u-7_7", "params": {"colour.warmth": -6, "colour.tint": 4}, "user_ab": -7, "user_gm": 7, "ab": -7, "gm": 3}
+ ]
+}

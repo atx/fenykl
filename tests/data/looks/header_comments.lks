@@ -1,0 +1,8 @@
+# looks for the E-M10 II
+
+; second comment
+fenykl-looks 1
+[look]
+id=a
+name=A
+end

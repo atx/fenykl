@@ -1,0 +1,11 @@
+fenykl-looks 1
+[look]
+id=cr
+name=CR
+tone.shadows=+1
+tone.whites=+2tone.blacks=+3
+
+[look]
+id=ok
+name=OK
+end
