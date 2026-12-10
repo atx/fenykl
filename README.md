@@ -20,7 +20,7 @@ fenykl is a project providing a firmware mod infrastructure for the E-M10 Mark I
 
 <table align="center">
   <tr>
-    <td><strong>Pre-capture<strong></td>
+    <td><strong>Pre-capture</strong></td>
     <td>A half-press in silent sequential H mode triggers a continuous burst that keeps the latest 6 frames in memory. Fully pressing the shutter button dumps these frames onto the SD card. Needs flash off, long-exposure NR off and S-AF or MF.</td>
   </tr>
   <tr>
@@ -34,12 +34,12 @@ fenykl is a project providing a firmware mod infrastructure for the E-M10 Mark I
       <strong>Focus meter</strong>
     </td>
     <td>
-      A contrast bar under the battery readout, showing how much does the AF module think it is focused.
+      A contrast bar under the battery readout, showing how much the AF module thinks it is focused.
     </td>
   </tr>
   <tr>
     <td><strong>Battery %</strong></td>
-    <td>Shows a guesstimated battery precentage instead of the original stock battery icon</td>
+    <td>Shows a guesstimated battery percentage instead of the original stock battery icon</td>
   </tr>
   <tr>
     <td><strong>R/B swap</strong></td>
@@ -52,6 +52,10 @@ fenykl is a project providing a firmware mod infrastructure for the E-M10 Mark I
   <tr>
     <td><strong>Pixel-art Picture Modes</strong></td>
     <td>Three extra entries in the stock Picture Mode list</td>
+  </tr>
+  <tr>
+    <td><strong>Custom looks</strong></td>
+    <td>Up to ten more Picture Modes from a <code>FENYKL.LKS</code> file on the card, made in the looks web editor (<a href="/README.md"><code>web/</code></a>): tone curve, colour, sharpness and white-balance shift.</td>
   </tr>
 </table>
 
@@ -98,8 +102,8 @@ host C/C++ compiler and make, about 3.5 GB in the build directory and about 15 m
 toolchain/build.sh /tmp/fenykl-dl /tmp/fenykl-build
 ```
 
-This then installs the toolchain into `toolchain/install/` in the repo. 
-in/README.md)).
+This then installs the toolchain into `toolchain/install/` in the repo. To use a toolchain installed
+elsewhere, set `FENYKL_TOOLCHAIN` to its prefix (details: [toolchain/README.md](toolchain/README.md)).
 
 Patch the firmware:
 
@@ -144,7 +148,8 @@ uv run fenykl payload info sdk/projects/main/build/em10ii/FENYKL.BIN   # must en
 Copy `sdk/projects/main/build/em10ii/FENYKL.BIN` into the **root** of the SD card.
 
 The plugin stores its settings in `FENYKL.CF0`/`FENYKL.CF1` and writes a log to `FENYKL.LOG` in the
-card root. Delete the `.CF*` files to reset the settings.
+card root. Delete the `.CF*` files to reset the settings. Custom looks, if you use them, are read from
+`FENYKL.LKS` in the card root (see [Custom looks](#custom-looks)).
 
 If anything goes wrong, switch off (if the camera hangs, take the battery out and set the switch Off
 before you put it back: a battery inserted with the switch On runs the payload again), delete
@@ -175,7 +180,8 @@ like any stock Custom menu row (OK, pick a value, OK).
 
 ![Custom menu tab L. Fenykl](pics/settings-tab.png)
 
-A changed setting takes effect at once and is saved two seconds later.
+A changed setting takes effect at once and is saved two seconds later, except **Custom looks**, which
+is read only when the camera starts: a change takes effect at the next boot.
 
 ### Screenshot on a button
 
@@ -186,3 +192,20 @@ nothing.
 
 ![Button Function list with Fn3 set to Screenshot](pics/button-function-screenshot.png)
 ![Fn3 function picker on Screenshot](pics/fn-picker-screenshot.png)
+
+### Custom looks
+
+A look is an extra Picture Mode: a tone curve, colour (saturation, colour mix, warmth and tint),
+six-axis hue and saturation and sharpness on top of Natural's tables. Up to ten looks appear as
+extra rows of the Picture Mode list, after the three pixel-art rows.
+
+1. Make the looks in the web editor ([`web/`](web/README.md); it runs locally with `npm run dev`,
+   and as a hosted page once GitHub Pages is enabled for the repository). Start from the starter
+   library, or import a `.cube` LUT or an `.xmp` / `.costyle` preset, which the editor fits to the
+   look parameters, and check the result on the sample photos or your own RAW.
+2. Export `FENYKL.LKS` and copy it into the **root** of the SD card.
+3. Switch the camera on. The looks are read once at power-on; the setting **Custom looks** in tab
+   L turns them off (also read only at power-on).
+4. Pick a look in MENU > Shooting Menu > Picture Mode or in the Super Control Panel. RIGHT on the
+   current look's row opens its Contrast, Sharpness, Saturation and Gradation; they are kept per
+   look.
